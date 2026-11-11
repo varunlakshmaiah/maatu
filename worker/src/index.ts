@@ -57,7 +57,11 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   const snippet = mode === "dictate" ? findSnippet(raw, context.snippets) : undefined;
   if (mode === "command") text = await edit(env, selected!, raw);
   else if (snippet) text = snippet.content;
-  else text = applyTerms(await cleanup(env, raw, level as CleanupLevel, context.style), context.terms);
+  else {
+    text = applyTerms(await cleanup(env, raw, level as CleanupLevel, context.style), context.terms);
+    // A trigger inside a longer sentence expands in place, after cleanup so the saved text is never rewritten.
+    text = applyTerms(text, context.snippets.map((s) => ({ spoken: s.trigger, written: s.content })));
+  }
   const end = Date.now();
 
   const timings_ms = { stt: sttDone - start, cleanup: end - sttDone, total: end - start };

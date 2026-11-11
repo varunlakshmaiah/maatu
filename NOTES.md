@@ -28,7 +28,7 @@ Phases 0–5 are built in one session (2026-11-11) on branch `build-all`. **No g
 - 2026-11-11: Whisper runs with `vad_filter: true`. Turning it off was measured: no gain on short clips, slower on a 20 s clip.
 - 2026-11-11: Provider order is config: `PROVIDERS_EN` and `PROVIDERS_KN` (kn and mixed) in `worker/wrangler.jsonc`. ElevenLabs is skipped while `ELEVENLABS_API_KEY` is unset.
 - 2026-11-11: Extra `/dictate` fields beyond the plan's contract: `device`, `history` (`off` to skip). Extra routes: `/snippets`, `/app-styles`, `/history`.
-- 2026-11-11: Snippets fire only when the whole dictation equals the trigger phrase.
+- 2026-11-11: Snippets: a dictation that is only the trigger inserts the saved text uncleaned; a trigger inside a longer sentence is expanded in place after cleanup (the user asked for this).
 - 2026-11-11: Command Mode returns an error instead of text when the edit fails, so nothing wrong is pasted over the selection.
 - 2026-11-11: Mac app is a Swift package, not an Xcode project (no Xcode on this Mac). `@State` is avoided because its macro plugin ships only with Xcode.
 - 2026-11-11: Mac keys: hold Right Option to dictate, add Shift for the second language, hold Right Command for Command Mode. All changeable.

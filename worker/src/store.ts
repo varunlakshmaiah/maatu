@@ -47,7 +47,7 @@ export function applyTerms(text: string, terms: Term[]): string {
 const normalize = (s: string) =>
   s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
 
-// A snippet fires only when the whole dictation is its trigger phrase.
+// The whole dictation is the trigger phrase: insert the saved text as is, no cleanup.
 export function findSnippet(raw: string, snippets: Snippet[]): Snippet | undefined {
   const said = normalize(raw);
   return said ? snippets.find((s) => normalize(s.trigger) === said) : undefined;

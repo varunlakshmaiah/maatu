@@ -205,6 +205,15 @@ describe("dictionary, snippets, styles, history", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("expands a snippet trigger inside a longer sentence", async () => {
+    const { call } = makeEnv("send it to my address please", async () => ({ response: "Send it to my address, please." }));
+    await call(api("POST", "/snippets", { trigger: "My address", content: "Springfield" }));
+    expect(await (await call(post("/dictate", { audio: audio() }))).json()).toMatchObject({
+      raw: "send it to my address please",
+      text: "Send it to Springfield, please.",
+    });
+  });
+
   it("applies the per-app style to the cleanup prompt", async () => {
     const { call, run } = makeEnv(RAW, async () => ({ response: CLEAN }));
     expect((await call(api("PUT", "/app-styles/com.tinyspeck.slackmacgap", { style: "loud" }))).status).toBe(400);
