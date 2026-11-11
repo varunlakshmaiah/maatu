@@ -5,4 +5,4 @@ Private voice dictation: hold a key or tap a bubble, speak, and cleaned-up text 
 - `PROJECT_PLAN.md`: the plan, architecture, API contract and phases.
 - `NOTES.md`: running record of decisions and current state.
 
-Current phase: 0 (not started).
+Current phase: 0 (gateway built, voice test pending).

@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maatu",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Buffer (base64) and node:crypto (timing-safe token compare)
+  "compatibility_flags": ["nodejs_compat"],
+  "ai": { "binding": "AI" },
+  // Logs carry timings and provider names only, never transcript text (plan §12)
+  "observability": { "enabled": true }
+}
