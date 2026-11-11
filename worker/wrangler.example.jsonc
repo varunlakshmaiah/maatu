@@ -6,6 +6,20 @@
   // Buffer (base64) and node:crypto (timing-safe token compare)
   "compatibility_flags": ["nodejs_compat"],
   "ai": { "binding": "AI" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maatu",
+      "database_id": "YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Providers tried in order; the next is the fallback. Remove one to disable it.
+    // PROVIDERS_KN applies to `kn` and `mixed`. Put elevenlabs first there to route Kannada to Scribe.
+    "PROVIDERS_EN": "cloudflare,elevenlabs",
+    "PROVIDERS_KN": "cloudflare,elevenlabs"
+  },
   // Logs carry timings and provider names only, never transcript text (plan §12)
   "observability": { "enabled": true }
 }

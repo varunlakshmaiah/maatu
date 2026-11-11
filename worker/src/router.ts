@@ -1,24 +1,31 @@
 import { cloudflare } from "./providers/cloudflare";
+import { elevenlabs } from "./providers/elevenlabs";
 
 export interface Transcript {
   text: string;
   language: string;
 }
 
+export interface SttOptions {
+  // Gateway value (en, kn, mixed, auto) or an ISO code from the OpenAI route.
+  language?: string;
+  prompt?: string;
+  // Dictionary `written` values, as recognition hints.
+  terms?: string[];
+}
+
 // One job per adapter: audio in, { text, language } out.
 export interface Provider {
   name: string;
-  transcribe(
-    env: Env,
-    audio: ArrayBuffer,
-    opts: { language?: string; prompt?: string },
-  ): Promise<Transcript>;
+  transcribe(env: Env, audio: ArrayBuffer, opts: SttOptions): Promise<Transcript>;
 }
 
 const STT_TIMEOUT_MS = 20_000;
+const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs };
 
-// Tried in order; the next one is the fallback. Phase 2 adds elevenlabs and per-language ordering.
-const providers: Provider[] = [cloudflare];
+// `mixed` and `auto` mean "let the model detect"; anything else is forced.
+export const forcedLanguage = (language?: string) =>
+  language && language !== "mixed" && language !== "auto" ? language : undefined;
 
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -31,10 +38,13 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export async function transcribe(
   env: Env,
   audio: ArrayBuffer,
-  opts: { language?: string; prompt?: string },
+  opts: SttOptions,
 ): Promise<Transcript & { provider: string }> {
-  let lastError: unknown;
-  for (const provider of providers) {
+  const order = opts.language === "kn" || opts.language === "mixed" ? env.PROVIDERS_KN : env.PROVIDERS_EN;
+  let lastError: unknown = new Error("no speech provider configured");
+  for (const name of order.split(",")) {
+    const provider = PROVIDERS[name.trim()];
+    if (!provider) continue;
     try {
       const result = await withTimeout(provider.transcribe(env, audio, opts), STT_TIMEOUT_MS);
       return { ...result, provider: provider.name };
