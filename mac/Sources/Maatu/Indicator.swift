@@ -15,9 +15,26 @@ final class Indicator {
         return panel
     }()
 
+    private var noteID = 0
+
+    /// A short message while idle, such as the mode just switched to.
+    func note(_ text: String) {
+        noteID += 1
+        let id = noteID
+        present(Pill(phase: .idle, note: text))
+        Task {
+            try? await Task.sleep(for: .milliseconds(1400))
+            if id == noteID, Dictation.shared.phase == .idle { panel.orderOut(nil) }
+        }
+    }
+
     func show(_ phase: Dictation.Phase) {
         guard phase != .idle else { return panel.orderOut(nil) }
-        let view = NSHostingView(rootView: Pill(phase: phase))
+        present(Pill(phase: phase))
+    }
+
+    private func present(_ pill: Pill) {
+        let view = NSHostingView(rootView: pill)
         let size = view.fittingSize
         let screen = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         panel.contentView = view
@@ -26,14 +43,39 @@ final class Indicator {
     }
 }
 
+/// Microphone level, published a few times a second while recording.
+@MainActor
+final class LevelMeter: ObservableObject {
+    static let shared = LevelMeter()
+    @Published var level: Float = 0
+}
+
+private struct Bars: View {
+    @ObservedObject private var meter = LevelMeter.shared
+    // Middle bars are taller, like a waveform.
+    private let shape: [CGFloat] = [0.5, 0.8, 1, 0.8, 0.5]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(shape.indices, id: \.self) { index in
+                Capsule().fill(.red).frame(width: 3, height: 4 + 14 * CGFloat(meter.level) * shape[index])
+            }
+        }
+        .frame(height: 18)
+        .animation(.linear(duration: 0.1), value: meter.level)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct Pill: View {
     let phase: Dictation.Phase
+    var note: String?
 
     var body: some View {
         HStack(spacing: 8) {
             switch phase {
             case .recording(let label):
-                Circle().fill(.red).frame(width: 10, height: 10)
+                Bars()
                 Text("Listening · \(label)")
             case .working:
                 ProgressView().controlSize(.small)
@@ -42,7 +84,7 @@ private struct Pill: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
                 Text(message).lineLimit(2).frame(maxWidth: 420)
             case .idle:
-                EmptyView()
+                if let note { Text(note) }
             }
         }
         .font(.system(size: 13, weight: .medium))

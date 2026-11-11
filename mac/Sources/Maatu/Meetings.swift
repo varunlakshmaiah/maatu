@@ -134,7 +134,9 @@ final class Meetings: ObservableObject {
         guard !lines.isEmpty else { return status = "Nothing was said." }
         status = "Writing the summary…"
         do {
-            let body = ["transcript": lines.joined(separator: "\n"), "notes": notes, "template": template]
+            // "custom" sends the user's own instructions in place of a built-in template name.
+            let custom = Settings.string("meetingTemplate")
+            let body = ["transcript": lines.joined(separator: "\n"), "notes": notes, "template": template == "custom" && !custom.isEmpty ? custom : template]
             summary = try await Gateway.current().object("POST", "summarize", body: body)["summary"] as? String ?? ""
             status = "Done"
         } catch {
@@ -146,6 +148,11 @@ final class Meetings: ObservableObject {
         guard !lines.isEmpty else { return }
         _ = try? await Gateway.current().object("POST", "meetings", body: ["title": title, "transcript": lines.joined(separator: "\n"), "summary": summary])
         await loadPast()
+    }
+
+    /// The meeting as a Markdown document: title, summary, then the transcript.
+    var markdown: String {
+        "# \(title)\n\n\(summary)\n\n## Transcript\n\n\(lines.joined(separator: "\n\n"))\n"
     }
 
     func loadPast() async {

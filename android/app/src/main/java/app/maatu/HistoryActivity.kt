@@ -8,6 +8,7 @@ import android.widget.ArrayAdapter
 import android.widget.ListView
 import android.widget.Toast
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /** Recent dictations from the gateway. Tap one to copy it. */
@@ -18,8 +19,11 @@ class HistoryActivity : Activity() {
         setContentView(list)
         thread {
             val result = runCatching {
+                val week = JSONObject(Gateway.get(this, "stats")).getJSONObject("this_week")
+                val speed = if (week.isNull("words_per_minute")) "" else ", ${week.optInt("words_per_minute")} words a minute"
+                val summary = "This week: ${week.optInt("dictations")} dictations, ${week.optInt("words")} words$speed"
                 val rows = JSONArray(Gateway.get(this, "history?limit=100"))
-                (0 until rows.length()).map { rows.getJSONObject(it).optString("text") }
+                listOf(summary) + (0 until rows.length()).map { rows.getJSONObject(it).optString("text") }
             }
             runOnUiThread {
                 val texts = result.getOrElse { listOf(it.message ?: "Could not load history") }

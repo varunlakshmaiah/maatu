@@ -10,9 +10,13 @@ final class Recorder {
     private var engine = AVAudioEngine()
     private let lock = NSLock()
     private var samples: [Float] = []
+    private var loudness: Float = 0
+
+    /// How loud the microphone is right now, 0 to 1, for the level meter.
+    var level: Float { lock.withLock { loudness } }
 
     func start() throws {
-        lock.withLock { samples = [] }
+        lock.withLock { samples = []; loudness = 0 }
         engine = AVAudioEngine()
         let input = engine.inputNode
         Self.select(deviceUID: Settings.string("micUID"), on: input)
@@ -57,7 +61,12 @@ final class Recorder {
         }
         guard error == nil, let channel = out.floatChannelData?[0] else { return }
         let chunk = UnsafeBufferPointer(start: channel, count: Int(out.frameLength))
-        lock.withLock { samples.append(contentsOf: chunk) }
+        let power = chunk.reduce(Float(0)) { $0 + $1 * $1 } / Float(max(1, chunk.count))
+        lock.withLock {
+            samples.append(contentsOf: chunk)
+            // Speech sits around 0.02–0.2 RMS; scale that range to fill the meter.
+            loudness = min(1, power.squareRoot() * 6)
+        }
     }
 
     // MARK: Devices

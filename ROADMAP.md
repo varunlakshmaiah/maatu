@@ -7,6 +7,47 @@ Complexity: **S** a sitting, **M** a focused session, **L** several sessions, **
 Priority: **P0** blocks everything after it, **P1** closes the gap to the commercial apps, **P2** large features, **P3** blocked on tools or hardware.
 Owner: **User** needs the user's voice, hands, phone, accounts or a decision. **Claude** can be built and checked in a coding session.
 
+## Status after the build pass of 2026-11-12
+
+Built by Claude in one pass. "Built" means written, compiled and covered by what the Verified column says; nothing here has been used by the user yet.
+
+| ID | Status | Verified |
+|---|---|---|
+| B1 Rate limit | Built, deployed | Unit test; binding live |
+| B2 Long audio | Built, deployed: WAV over 90 s is cut at quiet moments into 60 s pieces | Unit test; a 163 s file transcribed live in 3 pieces (about 20 s) |
+| B3 Mac logic tests | Built: `Maatu --self-test` | 8 checks pass |
+| B4 Android smoke test | Built: `scripts/android-smoke.sh` | 5 checks pass on the Android 17 emulator; record, stop and drag did not crash |
+| B5 CI | Built: `.github/workflows/ci.yml` | Not run: needs a push |
+| B7 Diagnostics | Built on Mac (menu › Copy Diagnostics) | Compiles |
+| C1 Mode switching key | Built as one "tap to switch mode" key | Compiles. Separate shortcuts per mode: not built |
+| C2 Mode examples | Built, deployed | Unit test |
+| C3 Mouse button | Built | Compiles |
+| C4 Typing instead of paste | Built | Compiles |
+| C5 Claude and Gemini models | Built, deployed (`anthropic:`, `gemini:`) | Against mocks only; need keys |
+| C6 Cleanup undo | Built: menu › Replace Last Dictation with Raw Text | Compiles |
+| C7 Meeting templates and export | Built: "My template" and Export… | Compiles |
+| C9 Level meter | Built: live bars in the recording pill | Compiles. A separate waveform window: not built |
+| C10 Preference sync | Built: Library › Gateway › Save to / Load from gateway | Compiles |
+| C11 IDE handling | Built as prompt rules for file names and @file in code apps | Not tested on real speech |
+| C12 Tone from samples | Built: paste your own messages under Library › Gateway | Unit test |
+| C13 Android mode picker and stats | Built | Compiles; app runs on the emulator |
+| C15 More languages | Built: any language code; ten added to the pickers | Unit test |
+
+Not built in this pass:
+
+| ID | Why |
+|---|---|
+| B6 Android microphone after reboot | Needs a real phone to observe; the emulator has no microphone |
+| B8 Second provider live | Needs a key from the user |
+| C8 Meeting detection and calendar reminders | Left out: needs calendar permission and call-app detection that cannot be checked without real calls |
+| C14 MCP with a real client, agent plugin | The MCP endpoint answers JSON-RPC in tests and over curl; no client was connected. No plugin |
+| D1 Realtime transcription | Large; needs a streaming provider and key |
+| D2 Speaker identification | Large; needs a provider that separates speakers |
+| D3 On-device speech on Android | Large |
+| D4 Interface design pass | Large; needs the user's taste |
+| D5, D6 Audio replay | Waiting on the user's decision about storing audio |
+| E1–E4 | Blocked on Xcode, a Windows machine, and Apple accounts |
+
 ## Milestone A — Prove what exists (84 → about 104)
 
 Nothing here is new code unless a test fails. Every failure found becomes a fix before moving on.

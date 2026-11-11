@@ -14,7 +14,10 @@ import javax.crypto.spec.GCMParameterSpec
 object Prefs {
     private const val KEY_ALIAS = "maatu-token"
     private const val IV_BYTES = 12
+    /** The languages a long press on the bubble steps through. */
     val LANGUAGES = listOf("auto", "en", "kn", "mixed")
+    /** Everything the settings screen offers. */
+    val ALL_LANGUAGES = LANGUAGES + listOf("hi", "ta", "te", "ml", "mr", "bn", "es", "fr", "de", "ja")
 
     private fun prefs(context: Context) = context.getSharedPreferences("maatu", Context.MODE_PRIVATE)
 
@@ -23,6 +26,10 @@ object Prefs {
 
     fun language(context: Context): String = prefs(context).getString("language", "auto") ?: "auto"
     fun setLanguage(context: Context, value: String) = prefs(context).edit().putString("language", value).apply()
+
+    /** Gateway mode id, or empty to let the gateway pick by app. */
+    fun modeId(context: Context): String = prefs(context).getString("modeId", "") ?: ""
+    fun setModeId(context: Context, value: String) = prefs(context).edit().putString("modeId", value).apply()
 
     fun cleanup(context: Context): String = prefs(context).getString("cleanup", "full") ?: "full"
     fun setCleanup(context: Context, value: String) = prefs(context).edit().putString("cleanup", value).apply()

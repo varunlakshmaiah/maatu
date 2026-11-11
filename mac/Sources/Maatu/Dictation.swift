@@ -41,16 +41,28 @@ final class Dictation: ObservableObject {
     private var lastRequest: (samples: [Float], fields: [String: String])?
     // The last paste, checked later for corrections the user typed.
     private var pasted: (element: AXUIElement, text: String)?
+    private var meter: Task<Void, Never>?
 
     func start() {
         hotKeys.onDown = { [weak self] key, shift in self?.keyDown(key, shift: shift) }
         hotKeys.onUp = { [weak self] control in self?.keyUp(control: control) }
         hotKeys.onEscape = { [weak self] in self?.cancel() }
+        hotKeys.onCycle = { [weak self] in self?.cycleMode() }
         hotKeys.start()
         Context.startWatchingClipboard()
         // Ask on first launch rather than on the first dictation.
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         AVCaptureDevice.requestAccess(for: .audio) { _ in }
+    }
+
+    /// Steps to the next mode (after the last one, back to automatic) and shows its name.
+    private func cycleMode() {
+        guard phase == .idle else { return }
+        let ids = [""] + Library.shared.modes.map(\.id)
+        let current = ids.firstIndex(of: Settings.string("modeId")) ?? 0
+        let next = ids[(current + 1) % ids.count]
+        UserDefaults.standard.set(next, forKey: "modeId")
+        Indicator.shared.note("Mode: \(Library.shared.modes.first { $0.id == next }?.name ?? "Automatic")")
     }
 
     // MARK: Keys
@@ -121,6 +133,12 @@ final class Dictation: ObservableObject {
             Audio.duck()
             label = command ? "Command" : language.uppercased()
             phase = .recording(label)
+            meter = Task {
+                while !Task.isCancelled {
+                    LevelMeter.shared.level = recorder.level
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
         } catch {
             fail(error)
         }
@@ -128,6 +146,7 @@ final class Dictation: ObservableObject {
 
     func cancel(silently: Bool = false) {
         guard isRecording else { return }
+        meter?.cancel()
         _ = recorder.stop()
         Audio.restore()
         if !silently { Audio.play("Funk") }
@@ -136,6 +155,7 @@ final class Dictation: ObservableObject {
 
     private func finish() {
         guard isRecording else { return }
+        meter?.cancel()
         let samples = recorder.stop()
         Audio.restore()
         Audio.play("Pop")
@@ -184,7 +204,17 @@ final class Dictation: ObservableObject {
     /// Pastes the untouched transcript of the last dictation, for when cleanup went too far.
     func pasteRaw() {
         guard let raw = lastResult?.raw, !raw.isEmpty else { return }
-        Task { await Inserter.paste(raw) }
+        Task { await Inserter.insert(raw) }
+    }
+
+    /// Undoes the last paste in the focused app and puts the raw transcript there instead.
+    func replaceWithRaw() {
+        guard let raw = lastResult?.raw, !raw.isEmpty else { return }
+        Task {
+            Inserter.undo()
+            try? await Task.sleep(for: .milliseconds(150))
+            await Inserter.insert(raw)
+        }
     }
 
     private func deliver(samples: [Float], fields: [String: String]) async throws {
@@ -194,7 +224,7 @@ final class Dictation: ObservableObject {
         canRetry = false
         lastRequest = nil
         if !result.text.isEmpty {
-            await Inserter.paste(result.text)
+            await Inserter.insert(result.text)
             if let element = Context.focusedElement(), fields["mode"] == "dictate" { pasted = (element, result.text) }
             if sendAfter || Settings.bool("autoSend") { Inserter.pressReturn() }
         }
@@ -233,21 +263,29 @@ final class Dictation: ObservableObject {
         guard let last = pasted else { return }
         pasted = nil
         guard Settings.bool("learnCorrections"), let value = Context.value(of: last.element), !value.contains(last.text) else { return }
-        let original = last.text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let corrected = Self.correction(of: last.text, in: value) else { return }
+        Task { _ = try? await Gateway.current().object("POST", "dictionary/learn", body: ["original": last.text, "corrected": corrected]) }
+    }
+
+    /// Finds the user's corrected version of `pasted` inside the field's current text.
+    /// Nil when the text is unchanged, gone, or rewritten rather than corrected.
+    nonisolated static func correction(of pasted: String, in value: String) -> String? {
+        let original = pasted.split(whereSeparator: \.isWhitespace).map(String.init)
         let current = value.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard (2...60).contains(original.count), current.count >= original.count, current.count < 2000 else { return }
+        guard (2...60).contains(original.count), current.count >= original.count, current.count < 2000 else { return nil }
         // The stretch of the field that differs least from what was pasted is the corrected version of it.
         var best = (differences: Int.max, start: 0)
         for start in 0...(current.count - original.count) {
             let differences = zip(original, current[start...]).filter { $0.lowercased() != $1.lowercased() }.count
             if differences < best.differences { best = (differences, start) }
         }
-        guard (1...3).contains(best.differences) else { return }
-        let corrected = current[best.start..<(best.start + original.count)].joined(separator: " ")
-        Task { _ = try? await Gateway.current().object("POST", "dictionary/learn", body: ["original": last.text, "corrected": corrected]) }
+        guard (1...3).contains(best.differences) else { return nil }
+        return current[best.start..<(best.start + original.count)].joined(separator: " ")
     }
 
     private func fail(_ error: Error) {
+        meter?.cancel()
+        Diagnostics.log(error.localizedDescription)
         Audio.restore()
         phase = .failed(error.localizedDescription)
         Task {

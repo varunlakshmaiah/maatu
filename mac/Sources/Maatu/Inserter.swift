@@ -34,6 +34,35 @@ enum Inserter {
     /// Return, to send the message that was just pasted.
     static func pressReturn() { press(36, flags: []) }
 
+    /// Puts text at the cursor: by pasting, or by typing it for apps and fields that refuse a paste.
+    static func insert(_ text: String) async {
+        if Settings.bool("typeInsteadOfPaste") { type(text) } else { await paste(text) }
+    }
+
+    /// Types the text as keystrokes. Slower than pasting and leaves the clipboard untouched.
+    static func type(_ text: String) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for (index, line) in text.components(separatedBy: "\n").enumerated() {
+            if index > 0 { press(36, flags: []) }
+            // Events carry a short string each; long ones are silently truncated by some apps.
+            var units = Array(line.utf16)
+            while !units.isEmpty {
+                let chunk = Array(units.prefix(16))
+                units.removeFirst(chunk.count)
+                for down in [true, false] {
+                    let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+                    event?.flags = []
+                    event?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+                    event?.post(tap: .cghidEventTap)
+                }
+                usleep(4000)
+            }
+        }
+    }
+
+    /// Cmd+Z in the focused app.
+    static func undo() { press(6) }
+
     static func paste(_ text: String) async {
         let saved = snapshot()
         pasteboard.clearContents()

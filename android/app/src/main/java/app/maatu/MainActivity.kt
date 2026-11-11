@@ -21,6 +21,8 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import kotlin.concurrent.thread
 
 /** Setup screen: gateway details, then the four permissions the bubble needs. */
 class MainActivity : Activity() {
@@ -76,7 +78,13 @@ class MainActivity : Activity() {
         })
         column.addView(EditText(this).apply { hint = "Try it here" })
 
-        column.addView(TextView(this).apply { text = "\nCleanup" })
+        column.addView(TextView(this).apply { text = "\nLanguage (long-press the bubble to step through the first four)" })
+        column.addView(choice(Prefs.ALL_LANGUAGES, Prefs.language(this)) { Prefs.setLanguage(this, it) })
+        column.addView(TextView(this).apply { text = "Mode" })
+        val modes = Spinner(this)
+        column.addView(modes)
+        loadModes(modes)
+        column.addView(TextView(this).apply { text = "Cleanup" })
         column.addView(choice(listOf("full", "light", "off"), Prefs.cleanup(this)) { Prefs.setCleanup(this, it) })
         column.addView(TextView(this).apply { text = "Bubble size" })
         column.addView(choice(listOf("44", "56", "72"), Prefs.bubbleSize(this).toString()) { Prefs.setBubbleSize(this, it.toInt()) })
@@ -142,6 +150,23 @@ class MainActivity : Activity() {
         }
         steps += button to done
         parent.addView(button)
+    }
+
+    /** Fills the mode picker from the gateway. "Automatic" lets the gateway choose by app. */
+    private fun loadModes(spinner: Spinner) {
+        thread {
+            val rows = runCatching { JSONArray(Gateway.get(this, "modes")) }.getOrNull() ?: return@thread
+            val ids = listOf("") + (0 until rows.length()).map { rows.getJSONObject(it).optString("id") }
+            val names = listOf("Automatic") + (0 until rows.length()).map { rows.getJSONObject(it).optString("name") }
+            runOnUiThread {
+                spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+                spinner.setSelection(ids.indexOf(Prefs.modeId(this)).coerceAtLeast(0))
+                spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = Prefs.setModeId(this@MainActivity, ids[position])
+                    override fun onNothingSelected(parent: AdapterView<*>?) {}
+                }
+            }
+        }
     }
 
     private fun choice(options: List<String>, current: String, onPick: (String) -> Unit) = Spinner(this).apply {

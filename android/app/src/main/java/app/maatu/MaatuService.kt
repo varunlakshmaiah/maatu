@@ -217,9 +217,12 @@ class MaatuService : AccessibilityService() {
             "app" to (targetApp ?: ""),
             "audio_ms" to audioMs.toString(),
         )
-        selectedText?.let {
+        val command = selectedText
+        if (command != null) {
             fields["mode"] = "command"
-            fields["selected_text"] = it
+            fields["selected_text"] = command
+        } else {
+            Prefs.modeId(this).takeIf { it.isNotEmpty() }?.let { fields["mode_id"] = it }
         }
         contextBefore?.takeIf { it.isNotBlank() }?.let { fields["context_field"] = it }
         send(wav, fields)

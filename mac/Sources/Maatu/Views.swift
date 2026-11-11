@@ -3,7 +3,11 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-private let languages = [("auto", "Auto-detect"), ("en", "English"), ("kn", "Kannada"), ("mixed", "Mixed")]
+private let languages = [
+    ("auto", "Auto-detect"), ("en", "English"), ("kn", "Kannada"), ("mixed", "Mixed"),
+    ("hi", "Hindi"), ("ta", "Tamil"), ("te", "Telugu"), ("ml", "Malayalam"), ("mr", "Marathi"), ("bn", "Bengali"),
+    ("es", "Spanish"), ("fr", "French"), ("de", "German"), ("ja", "Japanese"),
+]
 private let styles = ["casual", "neutral", "formal", "code"]
 
 struct LanguagePicker: View {
@@ -59,6 +63,9 @@ struct SettingsView: View {
     @AppStorage("useContext") private var useContext = true
     @AppStorage("detectSite") private var detectSite = true
     @AppStorage("learnCorrections") private var learnCorrections = true
+    @AppStorage("cycleKey") private var cycleKey = HotKey.none.rawValue
+    @AppStorage("mouseButton") private var mouseButton = 0
+    @AppStorage("typeInsteadOfPaste") private var typeInsteadOfPaste = false
     @StateObject private var state = FormState()
 
     var body: some View {
@@ -74,6 +81,12 @@ struct SettingsView: View {
                 Picker("Hold for Command Mode", selection: $commandKey) {
                     ForEach(HotKey.allCases) { Text($0.label).tag($0.rawValue) }
                 }
+                Picker("Tap to switch mode", selection: $cycleKey) {
+                    ForEach(HotKey.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Picker("Mouse button to dictate", selection: $mouseButton) {
+                    Text("Off").tag(0); Text("Middle button").tag(2); Text("Side button 1").tag(3); Text("Side button 2").tag(4)
+                }
                 Text("Hold to talk, or double-tap to go hands-free and press once more to finish. Esc cancels. Add Shift for the second language. Hold Control while releasing to press Return after pasting. Command Mode: select text, hold its key, say the edit.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -84,6 +97,7 @@ struct SettingsView: View {
                     Text("Full").tag("full"); Text("Light").tag("light"); Text("Off").tag("off")
                 }
                 Toggle("Press Return after every dictation", isOn: $autoSend)
+                Toggle("Type the text instead of pasting (for fields that block paste)", isOn: $typeInsteadOfPaste)
                 Toggle("Save text history on the gateway", isOn: $historyOn)
             }
             Section("Sound") {
@@ -282,9 +296,11 @@ private final class ModesState: ObservableObject {
     @Published var language = ""
     @Published var model = ""
     @Published var translate = false
+    @Published var examples = ""
     @Published var error: String?
 
     func edit(_ mode: [String: Any]?) {
+        examples = mode?["examples"] as? String ?? ""
         selected = mode?["id"] as? Int
         name = mode?["name"] as? String ?? ""
         instructions = mode?["instructions"] as? String ?? ""
@@ -317,6 +333,10 @@ private struct ModesView: View {
                     Text("Instructions (empty = standard cleanup)")
                     TextEditor(text: $state.instructions).frame(minHeight: 120).font(.body)
                 }
+                VStack(alignment: .leading) {
+                    Text("Sample results (optional, shows the format you want)")
+                    TextEditor(text: $state.examples).frame(minHeight: 60).font(.body)
+                }
                 TextField("Turn on in (bundle IDs and sites, comma-separated)", text: $state.apps, prompt: Text("com.apple.mail, mail.google.com"))
                 Picker("Language", selection: $state.language) {
                     Text("Use my current language").tag("")
@@ -339,7 +359,7 @@ private struct ModesView: View {
     }
 
     private func save() {
-        let body = ["name": state.name, "instructions": state.instructions, "apps": state.apps, "language": state.language, "model": state.model, "translate": state.translate ? "1" : ""]
+        let body = ["name": state.name, "instructions": state.instructions, "apps": state.apps, "language": state.language, "model": state.model, "translate": state.translate ? "1" : "", "examples": state.examples]
         let path = state.selected.map { "modes/\($0)" } ?? "modes"
         let method = state.selected == nil ? "POST" : "PUT"
         run { try await $0.json(method, path, body: body) }
@@ -492,6 +512,12 @@ private struct NotesView: View {
     }
 }
 
+// App-local preferences that "Save to gateway" carries to another Mac. Never the token or the endpoint.
+private let syncedKeys = [
+    "dictateKey", "commandKey", "cycleKey", "mouseButton", "language", "altLanguage", "cleanup", "historyOn", "sounds", "lowerVolume",
+    "autoSend", "typeInsteadOfPaste", "useContext", "detectSite", "learnCorrections", "ollamaCleanup", "ollamaModel", "localModel", "meetingTemplate",
+]
+
 // MARK: Gateway settings
 
 private final class GatewayState: ObservableObject {
@@ -518,7 +544,7 @@ private struct GatewaySettingsView: View {
             }
             Section("Cleanup model") {
                 TextField("Model (empty = default)", text: binding("cleanup_model"), prompt: Text("@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
-                Text("A Workers AI model id, or groq:<model> / openai:<model> with your own key (GROQ_API_KEY, OPENAI_API_KEY).")
+                Text("A Workers AI model id, or anthropic:, openai:, gemini: or groq: followed by a model name, with that provider's key set as a Worker secret (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY).")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Tone by kind of app") {
@@ -528,8 +554,33 @@ private struct GatewaySettingsView: View {
                 Text("Messaging apps are personal, Slack and Teams are work, mail apps are email. Editors and terminals always use the code style. The App tone tab overrides this per app or site.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Your writing") {
+                TextEditor(text: binding("voice_samples")).frame(minHeight: 70)
+                Text("Paste a few messages you wrote. Cleanup matches their phrasing and punctuation, not their content.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("History") {
                 TextField("Delete history older than (days, 0 = never)", text: binding("retention_days"))
+            }
+            Section("This Mac's preferences") {
+                HStack {
+                    Button("Save to gateway") {
+                        let prefs = Dictionary(uniqueKeysWithValues: syncedKeys.compactMap { key in UserDefaults.standard.object(forKey: key).map { (key, "\($0)") } })
+                        let json = (try? JSONSerialization.data(withJSONObject: prefs)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+                        attempt($state.error) { _ = try await $0.object("PUT", "settings", body: ["client_prefs": json]); state.saved = true }
+                    }
+                    Button("Load from gateway") {
+                        guard let data = state.values["client_prefs"]?.data(using: .utf8),
+                              let prefs = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] else { return }
+                        for (key, value) in prefs where syncedKeys.contains(key) {
+                            // Stored as text; put back as the type each preference had.
+                            if let number = Int(value) { UserDefaults.standard.set(number, forKey: key) } else { UserDefaults.standard.set(value, forKey: key) }
+                        }
+                        state.saved = true
+                    }
+                }
+                Text("Keys, language, cleanup level and the other choices from Settings, to carry to another Mac. The token is never included.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 Button("Save") {
@@ -553,6 +604,7 @@ private struct GatewaySettingsView: View {
 
 struct MeetingsView: View {
     @ObservedObject private var meetings = Meetings.shared
+    @AppStorage("meetingTemplate") private var customTemplate = ""
 
     var body: some View {
         HStack(alignment: .top) {
@@ -573,13 +625,16 @@ struct MeetingsView: View {
                 HStack {
                     TextField("Title", text: $meetings.title)
                     Picker("Summary", selection: $meetings.template) {
-                        Text("Summary").tag("summary"); Text("Email follow-up").tag("email"); Text("Action items").tag("actions")
+                        Text("Summary").tag("summary"); Text("Email follow-up").tag("email"); Text("Action items").tag("actions"); Text("My template").tag("custom")
                     }
                     .fixedSize()
                     Button(meetings.recording ? "Stop" : "Record") { meetings.recording ? meetings.stop() : meetings.start() }
                         .keyboardShortcut(.defaultAction)
                 }
                 Text(meetings.status).font(.caption).foregroundStyle(.secondary)
+                if meetings.template == "custom" {
+                    TextField("My template: what the summary should contain", text: $customTemplate, axis: .vertical).lineLimit(2...4)
+                }
                 HSplitView {
                     VStack(alignment: .leading) {
                         Text("Transcript").font(.headline)
@@ -599,6 +654,12 @@ struct MeetingsView: View {
                                 NSPasteboard.general.setString(meetings.summary, forType: .string)
                             }
                             .disabled(meetings.summary.isEmpty)
+                            Button("Export…") {
+                                let panel = NSSavePanel()
+                                panel.nameFieldStringValue = "\(meetings.title).md"
+                                if panel.runModal() == .OK, let url = panel.url { try? meetings.markdown.write(to: url, atomically: true, encoding: .utf8) }
+                            }
+                            .disabled(meetings.lines.isEmpty)
                         }
                         TextEditor(text: $meetings.summary)
                     }

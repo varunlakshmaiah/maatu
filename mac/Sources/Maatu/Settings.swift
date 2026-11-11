@@ -23,6 +23,10 @@ enum Settings {
         "detectSite": true,
         "learnCorrections": true,
         "modeId": "", // empty = let the gateway pick by app and site
+        "cycleKey": HotKey.none.rawValue,
+        "mouseButton": 0, // 0 = off; 2 = middle, 3 and 4 = side buttons
+        "typeInsteadOfPaste": false,
+        "meetingTemplate": "",
     ]
 
     static func register() { UserDefaults.standard.register(defaults: defaults) }

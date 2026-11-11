@@ -37,6 +37,7 @@ final class HotKeyMonitor {
     /// `control` is whether Control was down at release (send after pasting).
     var onUp: (_ control: Bool) -> Void = { _ in }
     var onEscape: () -> Void = {}
+    var onCycle: () -> Void = {}
 
     func start() {
         // Esc cancels a recording from any app.
@@ -46,6 +47,10 @@ final class HotKeyMonitor {
         if let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             if event.keyCode == 53 { self?.onEscape() }
             return event
+        }) { monitors.append(monitor) }
+        // A mouse button can stand in for the dictate key: hold to talk, double-click for hands-free.
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: [.otherMouseDown, .otherMouseUp], handler: { [weak self] event in
+            Task { @MainActor in self?.handleMouse(event) }
         }) { monitors.append(monitor) }
         // Global for other apps, local for our own windows.
         if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: { [weak self] event in
@@ -57,12 +62,24 @@ final class HotKeyMonitor {
         }) { monitors.append(monitor) }
     }
 
+    private func handleMouse(_ event: NSEvent) {
+        let button = UserDefaults.standard.integer(forKey: "mouseButton")
+        guard button > 0, event.buttonNumber == button else { return }
+        let dictate = HotKey(rawValue: UserDefaults.standard.integer(forKey: "dictateKey")) ?? .rightOption
+        if event.type == .otherMouseDown { onDown(dictate, false) } else { onUp(event.modifierFlags.contains(.control)) }
+    }
+
     private func handle(_ event: NSEvent) {
         if let key = held {
             if Int(event.keyCode) == key.rawValue, !key.isDown(in: event) {
                 held = nil
                 onUp(event.modifierFlags.contains(.control))
             }
+            return
+        }
+        let cycle = HotKey(rawValue: UserDefaults.standard.integer(forKey: "cycleKey")) ?? .none
+        if cycle != .none, cycle.rawValue == Int(event.keyCode) {
+            if cycle.isDown(in: event) { onCycle() }
             return
         }
         let dictate = HotKey(rawValue: UserDefaults.standard.integer(forKey: "dictateKey")) ?? .none

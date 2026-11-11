@@ -23,11 +23,13 @@ struct MaatuApp: App {
             Button("Start or Stop Dictation") { dictation.toggle() }
             Button("Retry Last Dictation") { dictation.retry() }.disabled(!dictation.canRetry)
             Button("Paste Raw Text of Last Dictation") { dictation.pasteRaw() }.disabled(dictation.lastResult == nil)
+            Button("Replace Last Dictation with Raw Text") { dictation.replaceWithRaw() }.disabled(dictation.lastResult == nil)
             Divider()
             Button("Transcribe File…") { transcribeFile() }
             Button("Meetings…") { open("meetings") }
             Button("History, Modes, Dictionary…") { open("library") }
             Button("Settings…") { open("settings") }
+            Button("Copy Diagnostics") { Diagnostics.copy() }
             Divider()
             Button("Quit Maatu") { NSApp.terminate(nil) }
         }
@@ -69,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--self-test") { exit(Diagnostics.selfTest() ? 0 : 1) }
         Settings.register()
         Dictation.shared.start()
         Library.shared.loadModes()

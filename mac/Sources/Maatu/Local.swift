@@ -18,7 +18,7 @@ actor LocalSpeech {
 
     func transcribe(_ samples: [Float], language: String) async throws -> (text: String, language: String) {
         try await prepare()
-        let forced = ["en", "kn"].contains(language) ? language : nil
+        let forced = ["mixed", "auto"].contains(language) ? nil : language
         let options = DecodingOptions(language: forced, detectLanguage: forced == nil)
         let results = try await kit!.transcribe(audioArray: samples, decodeOptions: options)
         let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
