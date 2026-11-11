@@ -1,0 +1,33 @@
+# Secrets
+.dev.vars
+.env
+.env.*
+*.keystore
+local.properties
+
+# Test recordings (may contain private speech)
+samples/*
+!samples/.gitkeep
+
+# Node / Wrangler
+node_modules/
+.wrangler/
+dist/
+
+# Xcode
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+
+# Android / Gradle
+.gradle/
+android/app/build/
+android/build/
+*.apk
+*.aab
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
