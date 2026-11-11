@@ -9,6 +9,26 @@ Private voice dictation: hold a key or tap a bubble, speak, and cleaned-up text 
 - `android/`: bubble app. Open in Android Studio, or `./gradlew assembleDebug`.
 - `scripts/voice-test.sh`: send a recording, print text and timings.
 
+## Status
+
+Early and lightly tested. The gateway is covered by unit tests; the Mac and Android apps have only been checked by hand. See `NOTES.md` for what is verified.
+
+## Run your own
+
+You need a Cloudflare account (the free plan is enough to start), Node 22+, and for the apps a Mac with the Swift command line tools and Android Studio.
+
+```
+cd worker
+npm install
+npx wrangler d1 create maatu          # put the printed database_id into wrangler.jsonc
+npx wrangler d1 migrations apply maatu --remote
+openssl rand -hex 32                   # your token
+npx wrangler secret put AUTH_TOKEN     # paste the token
+npx wrangler deploy
+```
+
+Then create `.env` in the repo root with `MAATU_URL=<your workers.dev URL>` and `MAATU_TOKEN=<your token>`, and use the same two values in the Mac and Android apps. The gateway has no rate limit yet: the token is its only protection, so keep it private.
+
 ## Testing each phase
 
 **0. Gateway.** Record three voice memos (English, Kannada, mixed) into `samples/`, then:
@@ -23,3 +43,7 @@ Private voice dictation: hold a key or tap a bubble, speak, and cleaned-up text 
 **4. Power features.** App tone: add a bundle ID and style under App tone. Snippets: add a trigger and text, then say only the trigger. Command Mode: select text, hold Right Command, say the edit.
 
 **5. Private mode.** Settings › Download on-device model, turn on Private mode, switch Wi-Fi off, dictate.
+
+## License
+
+MIT. See `LICENSE`.
