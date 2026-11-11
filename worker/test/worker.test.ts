@@ -177,7 +177,7 @@ describe("dictionary, snippets, styles, history", () => {
     const { id } = (await created.json()) as { id: number };
     expect((await call(api("PUT", `/dictionary/${id}`, { spoken: "dock ploy", written: "Dokploy" }))).status).toBe(200);
     expect(await (await call(api("GET", "/dictionary"))).json()).toMatchObject([{ id, spoken: "dock ploy", written: "Dokploy" }]);
-    expect((await call(api("POST", "/dictionary", { spoken: "", written: "x" }))).status).toBe(400);
+    expect((await call(api("POST", "/dictionary", { spoken: "x", written: "" }))).status).toBe(400);
     expect((await call(api("POST", "/dictionary", "nope"))).status).toBe(400);
     expect((await call(api("PUT", "/dictionary/999", { spoken: "a", written: "b" }))).status).toBe(404);
     expect((await call(api("DELETE", `/dictionary/${id}`))).status).toBe(200);
@@ -252,3 +252,152 @@ describe("dictionary, snippets, styles, history", () => {
     expect(await (await call(post("/dictate", { audio: audio(), history: "off" }))).json()).toMatchObject({ text: CLEAN });
   });
 });
+
+describe("modes, styles, context and settings", () => {
+  const system = (run: ReturnType<typeof makeEnv>["run"], call = 1) => run.mock.calls[call][1].messages[0].content as string;
+
+  it("picks the style from the kind of app or site, unless one is set for it", async () => {
+    const { call, run } = makeEnv(RAW, async () => ({ response: CLEAN }));
+    const mail = await call(post("/dictate", { audio: audio(), app: "com.apple.mail" }));
+    expect(await mail.json()).toMatchObject({ style: "formal" });
+    expect(system(run)).toContain("Tone: formal");
+    // The site wins over the browser it is open in.
+    expect(await (await call(post("/dictate", { audio: audio(), app: "com.brave.Browser", site: "web.whatsapp.com" }))).json()).toMatchObject({ style: "casual" });
+    expect(await (await call(post("/dictate", { audio: audio(), app: "com.jetbrains.intellij" }))).json()).toMatchObject({ style: "code" });
+    await call(api("PUT", "/settings", { style_email: "casual" }));
+    expect(await (await call(post("/dictate", { audio: audio(), app: "com.apple.mail" }))).json()).toMatchObject({ style: "casual" });
+    await call(api("PUT", "/app-styles/com.apple.mail", { style: "code" }));
+    expect(await (await call(post("/dictate", { audio: audio(), app: "com.apple.mail" }))).json()).toMatchObject({ style: "code" });
+  });
+
+  it("runs a mode by id or by the app it is bound to", async () => {
+    const { call, run } = makeEnv("hi there", async () => ({ response: "Hi,\n\nthere" }));
+    const modes = (await (await call(api("GET", "/modes"))).json()) as { id: number; name: string }[];
+    const mailMode = modes.find((m) => m.name === "Mail")!;
+    // Custom instructions run even on a two-word dictation and may change its shape.
+    const byId = await call(post("/dictate", { audio: audio(), mode_id: String(mailMode.id) }));
+    expect(await byId.json()).toMatchObject({ mode: "Mail", text: "Hi,\n\nthere" });
+    expect(system(run)).toContain("Format the dictation as an email");
+
+    const created = await call(api("POST", "/modes", { name: "Standup", instructions: "Write as three bullets.", apps: "linear.app, com.example.app", language: "kn" }));
+    expect(created.status).toBe(201);
+    const bySite = await call(post("/dictate", { audio: audio(), site: "linear.app" }));
+    expect(await bySite.json()).toMatchObject({ mode: "Standup" });
+    // The mode's language overrides the client's.
+    expect(run.mock.calls.at(-2)![1]).toMatchObject({ language: "kn" });
+    expect(await (await call(post("/dictate", { audio: audio(), app: "com.other", cleanup: "off" }))).json()).toMatchObject({ mode: null, text: "hi there" });
+  });
+
+  it("translates in a translate mode", async () => {
+    const { call, run } = makeEnv("ನಮಸ್ಕಾರ", async () => ({ response: "Hello" }));
+    const modes = (await (await call(api("GET", "/modes"))).json()) as { id: number; name: string }[];
+    const res = await call(post("/dictate", { audio: audio(), mode_id: String(modes.find((m) => m.name === "To English")!.id) }));
+    expect(await res.json()).toMatchObject({ text: "Hello" });
+    expect(system(run)).toContain("natural English");
+    expect(system(run)).not.toContain("Never translate");
+  });
+
+  it("passes surrounding context to cleanup without it being mandatory", async () => {
+    const { call, run } = makeEnv(RAW, async () => ({ response: CLEAN }));
+    await call(post("/dictate", { audio: audio(), context_field: "Dear Akhila,", context_clipboard: "Dokploy", selected_text: "old" }));
+    expect(system(run)).toContain("<field>\nDear Akhila,\n</field>");
+    expect(system(run)).toContain("<clipboard>\nDokploy\n</clipboard>");
+    expect(system(run)).toContain("<selected>\nold\n</selected>");
+  });
+
+  it("turns spoken layout commands into line breaks at any cleanup level", async () => {
+    const { call } = makeEnv("Milk and eggs. New line. Bread, new paragraph, call the bank");
+    const res = await call(post("/dictate", { audio: audio(), cleanup: "off" }));
+    expect(await res.json()).toMatchObject({ text: "Milk and eggs\nBread\n\ncall the bank" });
+  });
+
+  it("validates and applies settings, including the provider order", async () => {
+    const { env, call, run } = makeEnv(RAW);
+    expect((await call(api("PUT", "/settings", { providers_en: "cloudflare,nope" }))).status).toBe(400);
+    expect((await call(api("PUT", "/settings", { cleanup_model: "gpt" }))).status).toBe(400);
+    expect((await call(api("PUT", "/settings", { unknown: "1" }))).status).toBe(400);
+    (env as any).GROQ_API_KEY = "gk";
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "from groq", language: "English" }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await (await call(api("PUT", "/settings", { providers_en: "groq,cloudflare" }))).json()).toMatchObject({ providers_en: "groq,cloudflare", style_email: "formal" });
+    expect(await (await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }))).json()).toMatchObject({ raw: "from groq", provider: "groq", language: "en" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("uses the user's own key for a hosted cleanup model", async () => {
+    const { env, call } = makeEnv(RAW);
+    (env as any).OPENAI_API_KEY = "ok";
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ choices: [{ message: { content: CLEAN } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call(api("PUT", "/settings", { cleanup_model: "openai:gpt-test" }));
+    expect(await (await call(post("/dictate", { audio: audio() }))).json()).toMatchObject({ text: CLEAN });
+    expect(fetchMock.mock.calls[0][0]).toContain("api.openai.com");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).model).toBe("gpt-test");
+  });
+});
+
+describe("dictionary learning, history tools, notes, meetings, MCP", () => {
+  it("imports terms and learns hints from corrections", async () => {
+    const { call, run } = makeEnv(RAW);
+    expect(await (await call(api("POST", "/dictionary/import", { csv: "doc ploy,Dokploy\nKubernetes\n\n" }))).json()).toEqual({ imported: 2 });
+    expect(await (await call(api("POST", "/dictionary/import", { csv: "Kubernetes" }))).json()).toEqual({ imported: 0 });
+    const learned = await call(api("POST", "/dictionary/learn", { original: "talk to Akila about the launch", corrected: "talk to Akhila about the launch." }));
+    expect(await learned.json()).toEqual({ learned: ["Akhila"] });
+    // A rewrite is not a spelling correction.
+    expect(await (await call(api("POST", "/dictionary/learn", { original: "talk to her", corrected: "please call them tomorrow morning" }))).json()).toEqual({ learned: [] });
+    await call(post("/dictate", { audio: audio(), cleanup: "off" }));
+    // Hints reach the speech model but never rewrite text.
+    expect(run.mock.calls[0][1].initial_prompt).toBe("Dokploy, Kubernetes, Akhila");
+  });
+
+  it("searches history, reprocesses an entry, reports stats and applies retention", async () => {
+    const { env, call } = makeEnv(RAW, async (i) => ({ response: i.messages[0].content.includes("structured notes") ? "- meet at four" : CLEAN }));
+    await call(post("/dictate", { audio: audio(), app: "com.apple.Notes", audio_ms: "3000" }));
+    const found = (await (await call(api("GET", "/history?q=tomorrow"))).json()) as { id: number; words: number }[];
+    expect(found).toMatchObject([{ text: CLEAN, words: 5, audio_ms: 3000 }]);
+    expect(await (await call(api("GET", "/history?q=zebra"))).json()).toEqual([]);
+
+    const modes = (await (await call(api("GET", "/modes"))).json()) as { id: number; name: string }[];
+    const again = await call(api("POST", `/history/${found[0].id}/reprocess`, { mode_id: modes.find((m) => m.name === "Note")!.id }));
+    expect(await again.json()).toMatchObject({ text: "- meet at four", mode: "Note" });
+
+    expect(await (await call(api("GET", "/stats"))).json()).toMatchObject({
+      all_time: { dictations: 1, words: 4, words_per_minute: 80 },
+      top_apps: [{ app: "com.apple.Notes", dictations: 1 }],
+    });
+
+    await (env as any).DB.prepare("UPDATE history SET created_at = datetime('now', '-10 days')").run();
+    await call(api("PUT", "/settings", { retention_days: "7" }));
+    await call(post("/dictate", { audio: audio() }));
+    expect(((await (await call(api("GET", "/history"))).json()) as unknown[]).length).toBe(1);
+  });
+
+  it("stores notes and meetings and summarizes a transcript", async () => {
+    const { call, run } = makeEnv(RAW, async () => ({ response: "# Launch sync" }));
+    expect((await call(api("POST", "/notes", { content: "buy milk" }))).status).toBe(201);
+    const meeting = await call(api("POST", "/meetings", { title: "Launch sync", transcript: "Me: hello" }));
+    const { id } = (await meeting.json()) as { id: number };
+    expect(await (await call(api("GET", `/meetings/${id}`))).json()).toMatchObject({ transcript: "Me: hello" });
+    expect((await call(api("POST", "/summarize", { transcript: "Me: hi" }))).status).toBe(422);
+    const transcript = "Me: " + "we agreed to ship the launch on Friday and Sam owns the checklist ".repeat(3);
+    expect(await (await call(api("POST", "/summarize", { transcript, template: "actions" }))).json()).toEqual({ summary: "# Launch sync" });
+    expect(run.mock.calls[0][1].messages[0].content).toContain("action items");
+  });
+
+  it("answers MCP requests behind the same token", async () => {
+    const { call } = makeEnv(RAW, async () => ({ response: CLEAN }));
+    await call(post("/dictate", { audio: audio() }));
+    const rpc = (body: unknown, token = "secret") =>
+      call(new Request("https://maatu.test/mcp", { method: "POST", body: JSON.stringify(body), headers: { Authorization: `Bearer ${token}` } }));
+    expect((await rpc({ jsonrpc: "2.0", id: 1, method: "initialize" }, "wrong")).status).toBe(401);
+    expect(await (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).json()).toMatchObject({ result: { serverInfo: { name: "maatu" } } });
+    expect((await rpc({ jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
+    const tools = (await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json()) as { result: { tools: { name: string }[] } };
+    expect(tools.result.tools.map((t) => t.name)).toContain("search_history");
+    const hit = (await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "search_history", arguments: { query: "tomorrow" } } })).json()) as any;
+    expect(JSON.parse(hit.result.content[0].text)).toMatchObject([{ text: CLEAN }]);
+    const bad = (await (await rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "add_dictionary_term", arguments: {} } })).json()) as any;
+    expect(bad.result.isError).toBe(true);
+  });
+});
+

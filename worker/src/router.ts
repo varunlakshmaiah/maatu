@@ -1,5 +1,6 @@
 import { cloudflare } from "./providers/cloudflare";
 import { elevenlabs } from "./providers/elevenlabs";
+import { groq } from "./providers/groq";
 
 export interface Transcript {
   text: string;
@@ -21,7 +22,7 @@ export interface Provider {
 }
 
 const STT_TIMEOUT_MS = 20_000;
-const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs };
+export const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs, groq };
 
 // `mixed` and `auto` mean "let the model detect"; anything else is forced.
 export const forcedLanguage = (language?: string) =>
@@ -39,8 +40,9 @@ export async function transcribe(
   env: Env,
   audio: ArrayBuffer,
   opts: SttOptions,
+  // Comma-separated provider names, tried in order. Defaults to the deployed config.
+  order: string = opts.language === "kn" || opts.language === "mixed" ? env.PROVIDERS_KN : env.PROVIDERS_EN,
 ): Promise<Transcript & { provider: string }> {
-  const order = opts.language === "kn" || opts.language === "mixed" ? env.PROVIDERS_KN : env.PROVIDERS_EN;
   let lastError: unknown = new Error("no speech provider configured");
   for (const name of order.split(",")) {
     const provider = PROVIDERS[name.trim()];

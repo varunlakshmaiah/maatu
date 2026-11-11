@@ -9,10 +9,14 @@ export function fakeD1() {
 
   const statement = (sql: string, args: unknown[] = []) => ({
     bind: (...bound: unknown[]) => statement(sql, bound),
-    all: async () => ({ results: db.prepare(sql).all(...(args as never[])) }),
-    run: async () => {
+    // D1 returns rows and write metadata from either call.
+    all: async () => {
+      if (/^\s*select/i.test(sql)) return { results: db.prepare(sql).all(...(args as never[])), meta: { changes: 0, last_row_id: 0 } };
       const res = db.prepare(sql).run(...(args as never[]));
-      return { meta: { changes: Number(res.changes), last_row_id: Number(res.lastInsertRowid) } };
+      return { results: [], meta: { changes: Number(res.changes), last_row_id: Number(res.lastInsertRowid) } };
+    },
+    run() {
+      return this.all();
     },
   });
   return {

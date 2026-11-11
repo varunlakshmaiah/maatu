@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Command-line access to the Maatu gateway.
+# Reads MAATU_URL and MAATU_TOKEN from the environment or from .env in the repo root.
+set -euo pipefail
+
+env_file="$(dirname "$0")/../.env"
+# shellcheck disable=SC1090
+[ -f "$env_file" ] && source "$env_file"
+: "${MAATU_URL:?set MAATU_URL in .env or the environment}"
+: "${MAATU_TOKEN:?set MAATU_TOKEN in .env or the environment}"
+
+usage() {
+  cat <<'USAGE'
+Usage: maatu <command>
+  history [N]                 recent dictations (default 20)
+  search <text>               search dictations
+  stats                       totals, speed, top apps
+  transcribe <file> [lang]    transcribe an audio file (raw text)
+  dict                        list the dictionary
+  dict add <written> [heard]  add a word, optionally with its misheard form
+  dict rm <id>                remove a dictionary entry
+  dict import <file.csv>      import "heard as,write as" or one word per line
+  snippets                    list snippets
+  snippets add <say> <text>   add a snippet
+  snippets rm <id>            remove a snippet
+  modes                       list modes
+  meetings                    list meetings
+  meeting <id>                read a meeting (summary and transcript)
+  record | stop               start or stop dictation in the Mac app
+USAGE
+}
+
+api() { # method path [json]
+  curl -sS --fail-with-body -X "$1" -H "Authorization: Bearer $MAATU_TOKEN" ${3:+-H "Content-Type: application/json" -d "$3"} "$MAATU_URL/$2"
+}
+rows() { jq -r "$1"; }
+
+case "${1:-}" in
+  history) api GET "history?limit=${2:-20}" | rows '.[] | "\(.created_at)  \(.app // "-")\n  \(.text)"' ;;
+  search) api GET "history?q=$(jq -rn --arg q "${2:?search text}" '$q|@uri')" | rows '.[] | "\(.created_at)  \(.text)"' ;;
+  stats) api GET stats | jq . ;;
+  transcribe)
+    curl -sS --fail-with-body -H "Authorization: Bearer $MAATU_TOKEN" -F "file=@${2:?audio file}" ${3:+-F "language=$3"} "$MAATU_URL/v1/audio/transcriptions" | rows .text ;;
+  dict)
+    case "${2:-list}" in
+      list) api GET dictionary | rows '.[] | "\(.id)\t\(if .spoken == "" then "(hint)" else .spoken end)\t\(.written)"' ;;
+      add) api POST dictionary "$(jq -n --arg w "${3:?word}" --arg s "${4:-}" '{written: $w, spoken: $s}')" | jq -c . ;;
+      rm) api DELETE "dictionary/${3:?id}" | jq -c . ;;
+      import) api POST dictionary/import "$(jq -Rs '{csv: .}' < "${3:?csv file}")" | jq -c . ;;
+      *) usage; exit 1 ;;
+    esac ;;
+  snippets)
+    case "${2:-list}" in
+      list) api GET snippets | rows '.[] | "\(.id)\t\(.trigger)\t\(.content)"' ;;
+      add) api POST snippets "$(jq -n --arg t "${3:?trigger}" --arg c "${4:?text}" '{trigger: $t, content: $c}')" | jq -c . ;;
+      rm) api DELETE "snippets/${3:?id}" | jq -c . ;;
+      *) usage; exit 1 ;;
+    esac ;;
+  modes) api GET modes | rows '.[] | "\(.id)\t\(.name)\t\(.apps)"' ;;
+  meetings) api GET meetings | rows '.[] | "\(.id)\t\(.created_at)\t\(.title)"' ;;
+  meeting) api GET "meetings/${2:?id}" | rows '"# \(.title)\n\n\(.summary)\n\n---\n\(.transcript)"' ;;
+  record) open "maatu://record" ;;
+  stop) open "maatu://stop" ;;
+  *) usage; [ -z "${1:-}" ] || exit 1 ;;
+esac
