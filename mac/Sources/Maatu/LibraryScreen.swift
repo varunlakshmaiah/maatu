@@ -952,6 +952,7 @@ private struct GatewayScreen: View {
                 TextEditor(text: binding("voice_samples"))
                     .frame(minHeight: 80)
                     .scrollContentBackground(.hidden)
+                    .scrollIndicators(.never)
             } header: {
                 Text("How you write")
             } footer: {

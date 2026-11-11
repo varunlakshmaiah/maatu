@@ -23,6 +23,9 @@ class PostmarkView @JvmOverloads constructor(context: Context, attrs: AttributeS
         set(value) { field = value; invalidate() }
     var date: Date = Date()
         set(value) { field = value; contentDescription = "Delivered to $destination at ${time()}"; invalidate() }
+    /** Rings only: the empty slot where a postmark will be, before anything has been delivered. */
+    var blank = false
+        set(value) { field = value; contentDescription = null; invalidate() }
     var color: Int = context.getColor(R.color.stamp)
         set(value) { field = value; paint.color = value; text.color = value; invalidate() }
 
@@ -51,6 +54,10 @@ class PostmarkView @JvmOverloads constructor(context: Context, attrs: AttributeS
         paint.strokeWidth = maxOf(0.7f * density, size * 0.014f)
         canvas.drawCircle(cx, cy, size / 2 - size * (if (arcs) 0.2f else 0.12f), paint)
 
+        if (blank) {
+            canvas.restore()
+            return
+        }
         if (arcs) {
             val radius = size * 0.36f
             val oval = RectF(cx - radius, cy - radius, cx + radius, cy + radius)

@@ -53,13 +53,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var content: FrameLayout
     private lateinit var nav: BottomNavigationView
     private lateinit var root: View
+    private lateinit var toolbar: MaterialToolbar
     private val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val toolbar = MaterialToolbar(this).apply {
+        toolbar = MaterialToolbar(this).apply {
+            setBackgroundColor(getColor(R.color.paper))
             title = "ಮಾತು  Maatu"
             setTitleTextAppearance(context, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge)
         }
@@ -161,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         val postmark = PostmarkView(this).apply { contentDescription = null }
         if (delivery == null) {
             postmark.color = getColor(R.color.rule)
-            postmark.destination = "Maatu"
+            postmark.blank = true
             text.addView(body("Your last dictation shows here with the app it went to."))
         } else {
             postmark.destination = delivery.app
@@ -335,8 +337,9 @@ class MainActivity : AppCompatActivity() {
     private fun settingsPage(): View = page {
         add(sectionTitle("Gateway"))
         val endpoint = field("Gateway address", Prefs.endpoint(this@MainActivity), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val token = field(if (Prefs.token(this@MainActivity).isEmpty()) "Token" else "Token (saved; leave empty to keep)", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+        val token = field("Token", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
             endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
+            if (Prefs.token(this@MainActivity).isNotEmpty()) helperText = "Saved. Leave empty to keep it."
         }
         add(endpoint)
         add(token)
@@ -432,7 +435,14 @@ class MainActivity : AppCompatActivity() {
             setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt())
             build()
         }
-        return NestedScrollView(this).apply { addView(column) }
+        return NestedScrollView(this).apply {
+            addView(column)
+            // The top bar lifts onto the sheet colour once content scrolls under it, as Material's top app bar does.
+            setOnScrollChangeListener { _: NestedScrollView, _: Int, y: Int, _: Int, _: Int ->
+                toolbar.setBackgroundColor(getColor(if (y > 0) R.color.sheet else R.color.paper))
+            }
+            toolbar.setBackgroundColor(getColor(R.color.paper))
+        }
     }
 
     private fun LinearLayout.add(view: View) {
@@ -471,7 +481,8 @@ class MainActivity : AppCompatActivity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt())
-        addView(View(context).apply { background = circle(getColor(if (ready) R.color.tint else R.color.held)) },
+        // Unfinished setup is not a failure: amber stays reserved for a dictation that did not land.
+        addView(View(context).apply { background = circle(getColor(if (ready) R.color.tint else R.color.ink_secondary)) },
             LinearLayout.LayoutParams((8 * dp).toInt(), (8 * dp).toInt()).apply { marginEnd = (10 * dp).toInt() })
         addView(TextView(context).apply {
             this.text = text
@@ -597,7 +608,7 @@ class MainActivity : AppCompatActivity() {
     ).getOrElse(code) { code.uppercase() }
 
     private fun appLabel(id: String): String {
-        if (id.isEmpty()) return "Unknown app"
+        if (id.isBlank() || id == "null") return "Unknown app"
         runCatching { return packageManager.getApplicationLabel(packageManager.getApplicationInfo(id, 0)).toString() }
         // A Mac app or a site: keep a site as it is, otherwise the last part of the id.
         val parts = id.split(".")

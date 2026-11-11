@@ -82,7 +82,8 @@ private struct Seal: View {
     private var fill: Color {
         switch kind {
         case .live: Ink.pillLive
-        case .writing, .quiet: Color.white.opacity(0.12)
+        case .writing: Color(red: 0x2E / 255, green: 0x5C / 255, blue: 0xB0 / 255)
+        case .quiet: Color.white.opacity(0.12)
         case .held: Ink.pillHeld
         }
     }
@@ -90,9 +91,25 @@ private struct Seal: View {
     @ViewBuilder private var icon: some View {
         switch kind {
         case .live: Image(systemName: "mic.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-        case .writing: ProgressView().controlSize(.small).tint(Ink.pillText).scaleEffect(0.7)
+        case .writing: WritingArc()
         case .held: Image(systemName: "exclamationmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(Ink.pill)
         case .quiet: Image(systemName: "slider.horizontal.3").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.pillText)
+        }
+    }
+}
+
+/// A white arc turning in the writing seal: legible at 26 pt, where the system spinner is a grey smudge.
+private struct WritingArc: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .frame(width: 13, height: 13)
+                .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
         }
     }
 }
@@ -118,10 +135,12 @@ struct Pill: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.pillText)
                 if let detail {
-                    Text(detail).font(.system(size: 11.5)).foregroundStyle(Ink.pillSecondary).lineLimit(2)
+                    Text(detail).font(.system(size: 11.5)).foregroundStyle(Ink.pillSecondary).lineLimit(3)
                 }
             }
-            .frame(maxWidth: 360, alignment: .leading)
+            // Short states hug their words; only a long error wraps, at a readable width.
+            .frame(width: (detail?.count ?? 0) > 44 ? 300 : nil, alignment: .leading)
+            .fixedSize(horizontal: (detail?.count ?? 0) <= 44, vertical: true)
             if let hint {
                 Text(hint)
                     .font(.system(size: 11, weight: .medium))
@@ -150,12 +169,12 @@ struct Pill: View {
         case .held: Seal(kind: .held)
         case .note: Seal(kind: .quiet)
         case .delivered(let app, let date):
-            // The signature: the postmark lands with a short press, like a hand stamp.
-            Postmark(destination: app, date: date, size: 34, color: Ink.pillText)
+            // The signature: the postmark lands with a short press, like a hand stamp. Big enough to carry its arcs.
+            Postmark(destination: app, date: date, size: 50, color: Ink.pillText, caption: dictation.lastDelivery.map { Dictation.languageName($0.language) })
                 .scaleEffect(stamp.landed || reduceMotion ? 1 : 1.3)
                 .opacity(stamp.landed || reduceMotion ? 1 : 0)
                 .onAppear { withAnimation(.easeOut(duration: 0.18)) { stamp.landed = true } }
-                .padding(.vertical, -4)
+                .padding(.vertical, -3)
         }
     }
 
@@ -172,7 +191,9 @@ struct Pill: View {
     private var detail: String? {
         switch state {
         case .listening(let label): label
-        case .held(let message): message
+        case .held(let message):
+            // Every failure says what to do next: retry when the audio is kept, otherwise where to fix it.
+            dictation.canRetry ? message : "\(message). Open Maatu in the menu bar to fix it."
         default: nil
         }
     }

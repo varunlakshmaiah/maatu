@@ -16,6 +16,8 @@ final class Dictation: ObservableObject {
         let raw: String
         let app: String
         let date: Date
+        /// The language the speech model heard, not the one that was asked for.
+        let language: String
     }
 
     /// Language codes as the indicator and menus print them.
@@ -262,7 +264,7 @@ final class Dictation: ObservableObject {
         if let element = Context.focusedElement(), fields["mode"] == "dictate" { pasted = (element, result.text) }
         if sendAfter || Settings.bool("autoSend") { Inserter.pressReturn() }
         let destination = appName
-        lastDelivery = Delivery(text: result.text, raw: result.raw, app: destination, date: Date())
+        lastDelivery = Delivery(text: result.text, raw: result.raw, app: destination, date: Date(), language: result.language)
         // The postmark: where the text went, for just long enough to read.
         phase = .delivered(destination)
         Task {

@@ -48,7 +48,7 @@ final class Library: ObservableObject {
             switch self {
             case .history: "clock"
             case .notes: "note.text"
-            case .meetings: "person.2.wave.2"
+            case .meetings: "person.2"
             case .files: "waveform.badge.magnifyingglass"
             case .modes: "slider.horizontal.3"
             case .dictionary: "character.book.closed"

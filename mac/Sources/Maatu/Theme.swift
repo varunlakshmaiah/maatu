@@ -69,6 +69,8 @@ struct Postmark: View {
     var color: Color = Ink.stamp
     /// The lower arc: the language, or the date when nothing better is known.
     var caption: String?
+    /// Rings only: the empty slot where a postmark will be, before anything has been delivered.
+    var blank = false
 
     private var showsArcs: Bool { size >= 50 }
     private var time: String { date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
@@ -78,18 +80,21 @@ struct Postmark: View {
         ZStack {
             Circle().strokeBorder(color, lineWidth: max(1.2, size * 0.032))
             Circle().inset(by: size * (showsArcs ? 0.2 : 0.12)).stroke(color, lineWidth: max(0.7, size * 0.014))
-            if showsArcs {
+            if showsArcs && !blank {
                 ArcText(text: String(destination.uppercased().prefix(16)), radius: size * 0.39, fontSize: size * 0.12, color: color, top: true)
                 ArcText(text: String(lower.prefix(16)), radius: size * 0.39, fontSize: size * 0.11, color: color, top: false)
             }
-            Text(time)
-                .font(.system(size: size * (showsArcs ? 0.19 : 0.27), weight: .bold).width(.condensed).monospacedDigit())
-                .foregroundStyle(color)
+            if !blank {
+                Text(time)
+                    .font(.system(size: size * (showsArcs ? 0.19 : 0.27), weight: .bold).width(.condensed).monospacedDigit())
+                    .foregroundStyle(color)
+            }
         }
         .frame(width: size, height: size)
         .rotationEffect(.degrees(-7))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Delivered to \(destination) at \(time)")
+        .accessibilityLabel(blank ? "" : "Delivered to \(destination) at \(time)")
+        .accessibilityHidden(blank)
     }
 }
 

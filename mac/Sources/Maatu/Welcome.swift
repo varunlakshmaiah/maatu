@@ -74,6 +74,7 @@ struct WelcomeView: View {
                             .font(.body)
                             .frame(height: 60)
                             .scrollContentBackground(.hidden)
+                    .scrollIndicators(.never)
                             .padding(6)
                             .background(Ink.paper, in: RoundedRectangle(cornerRadius: 6))
                             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Ink.rule))

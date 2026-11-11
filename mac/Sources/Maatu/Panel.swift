@@ -57,14 +57,14 @@ struct MenuPanel: View {
             Divider().overlay(Ink.rule)
             LastDelivery().padding(16)
             Divider().overlay(Ink.rule)
-            Toggle(isOn: $privateMode) {
+            HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Private mode").foregroundStyle(Ink.text)
                     Text("Speech is turned into text on this Mac").font(.caption).foregroundStyle(Ink.secondary)
                 }
+                Spacer()
+                Toggle("Private mode", isOn: $privateMode).toggleStyle(.switch).controlSize(.small).labelsHidden()
             }
-            .toggleStyle(.switch)
-            .controlSize(.small)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             Divider().overlay(Ink.rule)
@@ -99,7 +99,8 @@ struct MenuPanel: View {
 
     private func setupLine(_ text: String) -> some View {
         HStack {
-            StatusLine(text: text, color: Ink.held)
+            // Unfinished setup is not a failure: amber stays reserved for a dictation that did not land.
+            StatusLine(text: text, color: Ink.secondary)
             Spacer()
             Button("Set up") { open("welcome") }.controlSize(.small).buttonStyle(.borderedProminent)
         }
@@ -138,7 +139,7 @@ struct MenuPanel: View {
     private var footer: some View {
         VStack(spacing: 0) {
             PanelAction(title: "Library", symbol: "books.vertical", shortcut: "History, modes, dictionary") { open("library") }
-            PanelAction(title: "Meetings", symbol: "person.2.wave.2", shortcut: nil) { library.section = .meetings; open("library") }
+            PanelAction(title: "Meetings", symbol: "person.2", shortcut: nil) { library.section = .meetings; open("library") }
             PanelAction(title: "Transcribe a file…", symbol: "waveform.badge.magnifyingglass", shortcut: nil) { library.section = .files; open("library") }
             PanelAction(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") { open("settings") }
             PanelAction(title: "Quit Maatu", symbol: "power", shortcut: "⌘Q") { NSApp.terminate(nil) }
@@ -197,7 +198,7 @@ private struct LastDelivery: View {
             }
         } else {
             HStack(spacing: 12) {
-                Postmark(destination: "Maatu", date: Date(), size: 44, color: Ink.rule)
+                Postmark(destination: "", date: Date(), size: 44, color: Ink.rule, blank: true)
                 Text("Your last dictation shows here with where it went. Hold \(HotKey.dictate.symbol) in any app and speak.")
                     .font(.callout).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
             }

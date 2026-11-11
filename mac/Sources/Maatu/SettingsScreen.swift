@@ -34,17 +34,36 @@ private func testConnection(_ state: SettingsState) {
 }
 
 /// Settings, in the toolbar-tab layout every Mac preferences window uses.
+private final class SettingsTab: ObservableObject {
+    @Published var tab = "General"
+}
+
+/// Settings, one section at a time. A segmented control rather than TabView: TabView's strip ignores the paper
+/// ground and drew blank in dark appearance.
 struct SettingsView: View {
+    @StateObject private var selection = SettingsTab()
+    private let tabs = ["General", "Dictation", "Language", "Sound", "Privacy", "On this Mac"]
+
     var body: some View {
-        TabView {
-            GeneralTab().tabItem { Label("General", systemImage: "gearshape") }
-            DictationTab().tabItem { Label("Dictation", systemImage: "keyboard") }
-            LanguageTab().tabItem { Label("Language", systemImage: "character.bubble") }
-            SoundTab().tabItem { Label("Sound", systemImage: "mic") }
-            PrivacyTab().tabItem { Label("Privacy", systemImage: "hand.raised") }
-            OnDeviceTab().tabItem { Label("On this Mac", systemImage: "laptopcomputer") }
+        VStack(spacing: 0) {
+            Picker("Section", selection: $selection.tab) {
+                ForEach(tabs, id: \.self) { Text($0).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 4)
+            switch selection.tab {
+            case "Dictation": DictationTab()
+            case "Language": LanguageTab()
+            case "Sound": SoundTab()
+            case "Privacy": PrivacyTab()
+            case "On this Mac": OnDeviceTab()
+            default: GeneralTab()
+            }
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 580, height: 560)
         .paper()
     }
 }
