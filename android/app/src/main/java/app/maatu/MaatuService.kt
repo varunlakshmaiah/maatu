@@ -6,9 +6,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,7 +18,6 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.TextView
 import android.widget.Toast
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -35,7 +32,14 @@ class MaatuService : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
     private val recorder = Recorder()
-    private var bubble: TextView? = null
+    private var bubble: BubbleView? = null
+    private var delivered = false
+    private val meter = object : Runnable {
+        override fun run() {
+            bubble?.level = recorder.level
+            if (state == State.RECORDING) main.postDelayed(this, 80)
+        }
+    }
     private var params: WindowManager.LayoutParams? = null
     private var state = State.IDLE
     private var startedAt = 0L
@@ -50,12 +54,7 @@ class MaatuService : AccessibilityService() {
         MicService.start(this)
         val density = resources.displayMetrics.density
         val size = (Prefs.bubbleSize(this) * density).toInt()
-        val view = TextView(this).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            visibility = View.GONE
-        }
+        val view = BubbleView(this).apply { visibility = View.GONE }
         val (savedX, savedY) = Prefs.bubblePosition(this)
         val layout = WindowManager.LayoutParams(
             size, size,
@@ -237,7 +236,10 @@ class MaatuService : AccessibilityService() {
                 result.onSuccess {
                     lastRequest = null
                     setState(State.IDLE)
-                    if (it.isNotEmpty()) insert(it)
+                    if (it.isNotEmpty()) {
+                        insert(it)
+                        stamp(it)
+                    }
                 }.onFailure {
                     // Keep the audio: tapping the bubble sends it again.
                     setState(State.FAILED)
@@ -271,6 +273,24 @@ class MaatuService : AccessibilityService() {
         if (field?.performAction(AccessibilityNodeInfo.ACTION_PASTE) != true) toast("Copied. Paste it where you need it.")
     }
 
+    /** Shows the postmark for the app the text reached, and remembers it for the home screen. */
+    private fun stamp(text: String) {
+        val app = targetApp?.let { packageName ->
+            runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() }.getOrNull()
+        } ?: "the app"
+        val now = System.currentTimeMillis()
+        Prefs.setLastDelivery(this, Prefs.Delivery(text, app, now))
+        bubble?.deliveredTo = app
+        bubble?.deliveredAt = java.util.Date(now)
+        delivered = true
+        render()
+        bubble?.announceForAccessibility("Sent to $app")
+        main.postDelayed({
+            delivered = false
+            render()
+        }, 1300)
+    }
+
     private fun cycleLanguage() {
         val next = Prefs.LANGUAGES[(Prefs.LANGUAGES.indexOf(Prefs.language(this)) + 1) % Prefs.LANGUAGES.size]
         Prefs.setLanguage(this, next)
@@ -279,6 +299,8 @@ class MaatuService : AccessibilityService() {
 
     private fun setState(next: State) {
         state = next
+        delivered = false
+        if (next == State.RECORDING) main.post(meter)
         render()
     }
 
@@ -286,21 +308,27 @@ class MaatuService : AccessibilityService() {
         val view = bubble ?: return
         val language = Prefs.language(this)
         val editing = state == State.IDLE && selectionOf(focusedField()) != null
-        val (label, color, description) = when (state) {
-            State.IDLE ->
-                if (editing) Triple("✎", 0xFF00796B.toInt(), "Speak an edit for the selected text")
-                else Triple(language.uppercase().take(3), 0xFF3F51B5.toInt(), "Start dictation, language $language. Long press to change language. Drag to move.")
-            State.RECORDING -> Triple("■", 0xFFD32F2F.toInt(), "Stop dictation. Long press to cancel.")
-            State.WORKING -> Triple("…", 0xFF616161.toInt(), "Transcribing")
-            State.FAILED -> Triple("↻", 0xFFEF6C00.toInt(), "Dictation failed. Tap to retry, long press to discard.")
+        view.language = language
+        view.state = when {
+            delivered -> BubbleView.State.DELIVERED
+            state == State.RECORDING -> BubbleView.State.LISTENING
+            state == State.WORKING -> BubbleView.State.WRITING
+            state == State.FAILED -> BubbleView.State.HELD
+            editing -> BubbleView.State.EDIT
+            else -> BubbleView.State.READY
         }
-        view.text = label
-        view.contentDescription = description
-        view.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
+        view.contentDescription = when (view.state) {
+            BubbleView.State.READY -> "Dictate, in ${languageName(language)}. Long press to change language. Drag to move."
+            BubbleView.State.EDIT -> "Speak an edit for the selected text"
+            BubbleView.State.LISTENING -> "Listening. Tap to send, long press to cancel."
+            BubbleView.State.WRITING -> "Writing"
+            BubbleView.State.DELIVERED -> "Sent to ${view.deliveredTo}"
+            BubbleView.State.HELD -> "Not sent. Tap to retry, long press to discard."
         }
     }
+
+    private fun languageName(code: String) =
+        mapOf("auto" to "any language", "en" to "English", "kn" to "Kannada", "mixed" to "Kannada and English").getOrElse(code) { code }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }

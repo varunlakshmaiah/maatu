@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#0F1A2B</color>
+    <color name="sheet">#18263D</color>
+    <color name="sheet_low">#132036</color>
+    <color name="sheet_high">#1E2E48</color>
+    <color name="rail">#0B1422</color>
+    <color name="rule">#2A3D5A</color>
+    <color name="ink">#E1EAF5</color>
+    <color name="ink_secondary">#9FB3CD</color>
+    <color name="tint">#8EB4F2</color>
+    <color name="on_tint">#0B2550</color>
+    <color name="tint_container">#21406F</color>
+    <color name="on_tint_container">#D6E3FA</color>
+    <color name="live">#FF5A62</color>
+    <color name="held">#E7A55A</color>
+    <color name="on_held">#2A1600</color>
+    <color name="stamp">#A9C2EC</color>
+    <color name="outline">#5E7395</color>
+</resources>

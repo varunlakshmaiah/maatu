@@ -39,8 +39,32 @@ enum Settings {
         kSecAttrAccount as String: "gateway-token",
     ]
 
+    // Read once: each Keychain read can put a permission prompt on screen (always, after an ad-hoc rebuild),
+    // and readiness checks ask for the token every second.
+    nonisolated(unsafe) private static var cachedToken: String?
+
     static var token: String {
         get {
+            if let cachedToken { return cachedToken }
+            // A token in the environment wins, for development runs such as --snapshot.
+            if let fromEnvironment = ProcessInfo.processInfo.environment["MAATU_TOKEN"], !fromEnvironment.isEmpty {
+                cachedToken = fromEnvironment
+                return fromEnvironment
+            }
+            cachedToken = readToken()
+            return cachedToken ?? ""
+        }
+        set {
+            cachedToken = newValue
+            SecItemDelete(tokenQuery as CFDictionary)
+            guard !newValue.isEmpty else { return }
+            var query = tokenQuery
+            query[kSecValueData as String] = Data(newValue.utf8)
+            SecItemAdd(query as CFDictionary, nil)
+        }
+    }
+
+    private static func readToken() -> String {
             var query = tokenQuery
             query[kSecReturnData as String] = true
             var item: CFTypeRef?
@@ -49,14 +73,6 @@ enum Settings {
             if status != errSecSuccess, status != errSecItemNotFound { NSLog("Maatu: keychain read failed (%d)", status) }
             guard status == errSecSuccess, let data = item as? Data else { return "" }
             return String(decoding: data, as: UTF8.self)
-        }
-        set {
-            SecItemDelete(tokenQuery as CFDictionary)
-            guard !newValue.isEmpty else { return }
-            var query = tokenQuery
-            query[kSecValueData as String] = Data(newValue.utf8)
-            SecItemAdd(query as CFDictionary, nil)
-        }
     }
 }
 

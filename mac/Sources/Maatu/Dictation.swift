@@ -7,7 +7,21 @@ final class Dictation: ObservableObject {
     static let shared = Dictation()
 
     enum Phase: Equatable {
-        case idle, recording(String), working, failed(String)
+        /// `recording` carries the language and mode shown beside the microphone; `delivered` the app the text went to.
+        case idle, recording(String), working, delivered(String), failed(String)
+    }
+
+    struct Delivery {
+        let text: String
+        let raw: String
+        let app: String
+        let date: Date
+    }
+
+    /// Language codes as the indicator and menus print them.
+    nonisolated static func languageName(_ code: String) -> String {
+        ["auto": "Auto", "en": "English", "kn": "ಕನ್ನಡ", "mixed": "Mixed", "hi": "हिन्दी", "ta": "தமிழ்", "te": "తెలుగు", "ml": "മലയാളം",
+         "mr": "मराठी", "bn": "বাংলা", "es": "Español", "fr": "Français", "de": "Deutsch", "ja": "日本語"][code] ?? code.uppercased()
     }
 
     /// How the current recording ends: on key release, on a second tap that may still come, or on the next key press.
@@ -21,6 +35,11 @@ final class Dictation: ObservableObject {
     /// The last result, for "paste raw text".
     @Published private(set) var lastResult: DictateResult?
     @Published private(set) var canRetry = false
+    /// The last text that reached an app, for the menu bar panel.
+    @Published private(set) var lastDelivery: Delivery?
+    /// Why the last dictation did not land. Stays set until it is retried or discarded, so a failure is never missed.
+    @Published private(set) var held: String?
+    @Published private(set) var handsFree = false
 
     private let recorder = Recorder()
     private let hotKeys = HotKeyMonitor()
@@ -33,6 +52,7 @@ final class Dictation: ObservableObject {
     private var command = false
     private var language = "auto"
     private var app: String?
+    private var appName = "the app"
     private var field: Context.Field?
     private var selection: Task<String?, Never>?
     private var site: Task<String?, Never>?
@@ -75,7 +95,8 @@ final class Dictation: ObservableObject {
             ignoreNextRelease = true
             if hold == .awaitingSecondTap {
                 hold = .locked
-                phase = .recording("\(label) · hands-free, press again to finish")
+                handsFree = true
+                phase = .recording(label)
             } else if hold == .locked {
                 finish()
             }
@@ -118,6 +139,7 @@ final class Dictation: ObservableObject {
         self.command = command
         language = Settings.string(alternate ? "altLanguage" : "language")
         app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        appName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app"
         field = Settings.bool("useContext") || command ? Context.field() : nil
         // Grab the selection now, while the user starts speaking. Accessibility first; Cmd+C for apps that hide it.
         let known = field?.selected
@@ -126,12 +148,14 @@ final class Dictation: ObservableObject {
         site = Settings.bool("detectSite") ? Task { await Context.site(bundleID: bundleID) } : nil
         sendAfter = false
         hold = .pushToTalk
+        handsFree = false
         pressedAt = Date()
         do {
             try recorder.start()
             Audio.play("Tink")
             Audio.duck()
-            label = command ? "Command" : language.uppercased()
+            let mode = Library.shared.modes.first { $0.id == Settings.string("modeId") }?.name
+            label = command ? "Edit selection" : [Self.languageName(language), mode].compactMap { $0 }.joined(separator: " · ")
             phase = .recording(label)
             meter = Task {
                 while !Task.isCancelled {
@@ -195,10 +219,19 @@ final class Dictation: ObservableObject {
     /// Sends the last recording again after a failure.
     func retry() {
         guard let request = lastRequest, phase != .working, !isRecording else { return fail(MaatuError.nothingToRetry) }
+        held = nil
         phase = .working
         Task {
             do { try await deliver(samples: request.samples, fields: request.fields) } catch { fail(error) }
         }
+    }
+
+    /// Drops a failed recording without sending it.
+    func discard() {
+        lastRequest = nil
+        canRetry = false
+        held = nil
+        if case .failed = phase { phase = .idle }
     }
 
     /// Pastes the untouched transcript of the last dictation, for when cleanup went too far.
@@ -223,12 +256,19 @@ final class Dictation: ObservableObject {
         lastResult = result
         canRetry = false
         lastRequest = nil
-        if !result.text.isEmpty {
-            await Inserter.insert(result.text)
-            if let element = Context.focusedElement(), fields["mode"] == "dictate" { pasted = (element, result.text) }
-            if sendAfter || Settings.bool("autoSend") { Inserter.pressReturn() }
+        held = nil
+        guard !result.text.isEmpty else { return phase = .idle }
+        await Inserter.insert(result.text)
+        if let element = Context.focusedElement(), fields["mode"] == "dictate" { pasted = (element, result.text) }
+        if sendAfter || Settings.bool("autoSend") { Inserter.pressReturn() }
+        let destination = appName
+        lastDelivery = Delivery(text: result.text, raw: result.raw, app: destination, date: Date())
+        // The postmark: where the text went, for just long enough to read.
+        phase = .delivered(destination)
+        Task {
+            try? await Task.sleep(for: .milliseconds(1400))
+            if phase == .delivered(destination) { phase = .idle }
         }
-        phase = .idle
     }
 
     private func transcribe(_ samples: [Float], fields: [String: String]) async throws -> DictateResult {
@@ -287,10 +327,13 @@ final class Dictation: ObservableObject {
         meter?.cancel()
         Diagnostics.log(error.localizedDescription)
         Audio.restore()
-        phase = .failed(error.localizedDescription)
+        let message = error.localizedDescription
+        // A recording that can be sent again stays held until the user retries or discards it.
+        if lastRequest != nil { held = message }
+        phase = .failed(message)
         Task {
-            try? await Task.sleep(for: .seconds(5))
-            if case .failed = phase { phase = .idle }
+            try? await Task.sleep(for: .seconds(6))
+            if phase == .failed(message) { phase = .idle }
         }
     }
 }

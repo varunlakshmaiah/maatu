@@ -27,6 +27,18 @@ object Prefs {
     fun language(context: Context): String = prefs(context).getString("language", "auto") ?: "auto"
     fun setLanguage(context: Context, value: String) = prefs(context).edit().putString("language", value).apply()
 
+    /** The last text that reached an app, for the home screen. Kept on the phone only. */
+    data class Delivery(val text: String, val app: String, val time: Long)
+
+    fun lastDelivery(context: Context): Delivery? {
+        val p = prefs(context)
+        val text = p.getString("lastText", null) ?: return null
+        return Delivery(text, p.getString("lastApp", "") ?: "", p.getLong("lastTime", 0))
+    }
+
+    fun setLastDelivery(context: Context, delivery: Delivery) =
+        prefs(context).edit().putString("lastText", delivery.text).putString("lastApp", delivery.app).putLong("lastTime", delivery.time).apply()
+
     /** Gateway mode id, or empty to let the gateway pick by app. */
     fun modeId(context: Context): String = prefs(context).getString("modeId", "") ?: ""
     fun setModeId(context: Context, value: String) = prefs(context).edit().putString("modeId", value).apply()

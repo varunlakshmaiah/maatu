@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The inland letter card: letter-blue paper, printed navy ink, postage red only for the live microphone. -->
+<resources>
+    <color name="paper">#DCE7F2</color>
+    <color name="sheet">#EDF3F9</color>
+    <color name="sheet_low">#E5EDF5</color>
+    <color name="sheet_high">#F4F8FB</color>
+    <color name="rail">#CFDDEB</color>
+    <color name="rule">#B4C6DA</color>
+    <color name="ink">#14243D</color>
+    <color name="ink_secondary">#45597A</color>
+    <color name="tint">#1F4E9C</color>
+    <color name="on_tint">#FFFFFF</color>
+    <color name="tint_container">#C9DAF3</color>
+    <color name="on_tint_container">#0E2550</color>
+    <color name="live">#C41E2E</color>
+    <color name="held">#9A5512</color>
+    <color name="on_held">#FFFFFF</color>
+    <color name="stamp">#24396E</color>
+    <color name="outline">#7F93AF</color>
+    <!-- The bubble floats over every app, so it keeps one look in light and dark. -->
+    <color name="bubble_ink">#1F4E9C</color>
+    <color name="bubble_live">#E0313E</color>
+    <color name="bubble_held">#C77A2E</color>
+    <color name="bubble_paper">#E6EEF8</color>
+</resources>

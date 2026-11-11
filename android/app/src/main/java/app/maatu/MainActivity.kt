@@ -1,182 +1,615 @@
 package app.maatu
 
 import android.Manifest
-import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
+import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipDrawable
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.divider.MaterialDivider
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.concurrent.thread
 
-/** Setup screen: gateway details, then the four permissions the bubble needs. */
-class MainActivity : Activity() {
-    private val steps = mutableListOf<Pair<Button, () -> Boolean>>()
+/** Home, History and Settings behind a bottom navigation bar. The bubble does the dictating; this is where it is set up. */
+class MainActivity : AppCompatActivity() {
+    private lateinit var content: FrameLayout
+    private lateinit var nav: BottomNavigationView
+    private lateinit var root: View
+    private val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val column = LinearLayout(this).apply {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        val toolbar = MaterialToolbar(this).apply {
+            title = "ಮಾತು  Maatu"
+            setTitleTextAppearance(context, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge)
+        }
+        content = FrameLayout(this)
+        nav = BottomNavigationView(this).apply {
+            inflateMenu(R.menu.bottom_nav)
+            setOnItemSelectedListener { show(it.itemId); true }
+        }
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+            setBackgroundColor(getColor(R.color.paper))
+            addView(toolbar, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(nav, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
+        // Edge to edge: the toolbar clears the status bar, the navigation bar pads itself, the keyboard lifts the content.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            toolbar.updatePadding(top = bars.top, left = bars.left, right = bars.right)
+            nav.updatePadding(bottom = bars.bottom, left = bars.left, right = bars.right)
+            nav.visibility = if (ime.bottom > 0) View.GONE else View.VISIBLE
+            content.updatePadding(bottom = maxOf(0, ime.bottom - bars.bottom).takeIf { ime.bottom > 0 } ?: 0)
+            insets
+        }
+        setContentView(root)
+        nav.selectedItemId = savedInstanceState?.getInt("tab") ?: R.id.nav_home
+    }
 
-        val endpoint = EditText(this).apply {
-            hint = "Endpoint URL (https://…workers.dev)"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(Prefs.endpoint(this@MainActivity))
-        }
-        val token = EditText(this).apply {
-            hint = if (Prefs.token(this@MainActivity).isEmpty()) "Token" else "Token (saved, leave blank to keep)"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val save = Button(this).apply {
-            text = "Save gateway"
-            setOnClickListener {
-                Prefs.setEndpoint(this@MainActivity, endpoint.text.toString())
-                if (token.text.isNotBlank()) Prefs.setToken(this@MainActivity, token.text.toString())
-                token.text.clear()
-                Toast.makeText(this@MainActivity, "Saved", Toast.LENGTH_SHORT).show()
-            }
-        }
-        listOf(endpoint, token, save).forEach(column::addView)
-
-        column.addView(TextView(this).apply {
-            text = "\nAllow each of these. If Accessibility is greyed out, open Maatu's App info, tap ⋮ and choose \"Allow restricted settings\" first.\n"
-        })
-        step(column, "1. Microphone", ::hasMicrophone) {
-            val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
-            requestPermissions(permissions.toTypedArray(), 1)
-        }
-        step(column, "2. Display over other apps", { Settings.canDrawOverlays(this) }) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        }
-        step(column, "3. Accessibility (turn on Maatu)", ::accessibilityOn) {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        step(column, "4. No battery restrictions", { getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) }) {
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-        }
-        column.addView(TextView(this).apply {
-            text = "\nThen focus any text field: tap the bubble to start, tap again to stop. Long-press it to change language, or to cancel while recording. Drag it to move. Select text first to speak an edit for it.\nAfter a restart, open Maatu once to re-enable the microphone.\n"
-        })
-        column.addView(EditText(this).apply { hint = "Try it here" })
-
-        column.addView(TextView(this).apply { text = "\nLanguage (long-press the bubble to step through the first four)" })
-        column.addView(choice(Prefs.ALL_LANGUAGES, Prefs.language(this)) { Prefs.setLanguage(this, it) })
-        column.addView(TextView(this).apply { text = "Mode" })
-        val modes = Spinner(this)
-        column.addView(modes)
-        loadModes(modes)
-        column.addView(TextView(this).apply { text = "Cleanup" })
-        column.addView(choice(listOf("full", "light", "off"), Prefs.cleanup(this)) { Prefs.setCleanup(this, it) })
-        column.addView(TextView(this).apply { text = "Bubble size" })
-        column.addView(choice(listOf("44", "56", "72"), Prefs.bubbleSize(this).toString()) { Prefs.setBubbleSize(this, it.toInt()) })
-        column.addView(CheckBox(this).apply {
-            text = "Save text history on the gateway"
-            isChecked = Prefs.historyOn(this@MainActivity)
-            setOnCheckedChangeListener { _, checked -> Prefs.setHistoryOn(this@MainActivity, checked) }
-        })
-        val hidden = EditText(this).apply {
-            hint = "Hide the bubble in these apps (package names, comma-separated)"
-            setText(Prefs.hiddenApps(this@MainActivity))
-        }
-        column.addView(hidden)
-        column.addView(Button(this).apply {
-            text = "Save hidden apps"
-            isAllCaps = false
-            setOnClickListener {
-                Prefs.setHiddenApps(this@MainActivity, hidden.text.toString())
-                Toast.makeText(this@MainActivity, "Saved", Toast.LENGTH_SHORT).show()
-            }
-        })
-        column.addView(Button(this).apply {
-            text = "Hide the bubble for 1 hour"
-            isAllCaps = false
-            setOnClickListener {
-                Prefs.setSnoozedUntil(this@MainActivity, System.currentTimeMillis() + 3_600_000)
-                Toast.makeText(this@MainActivity, "Hidden for 1 hour. Tap again in an hour, or press Show to bring it back.", Toast.LENGTH_LONG).show()
-            }
-        })
-        column.addView(Button(this).apply {
-            text = "Show the bubble again"
-            isAllCaps = false
-            setOnClickListener { Prefs.setSnoozedUntil(this@MainActivity, 0) }
-        })
-        column.addView(Button(this).apply {
-            text = "History"
-            isAllCaps = false
-            setOnClickListener { startActivity(Intent(this@MainActivity, HistoryActivity::class.java)) }
-        })
-        setContentView(ScrollView(this).apply {
-            // Android 15+ draws edge to edge; without this the first field sits under the status bar.
-            fitsSystemWindows = true
-            addView(column)
-        })
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", nav.selectedItemId)
     }
 
     override fun onResume() {
         super.onResume()
-        for ((button, done) in steps) {
-            button.text = button.text.toString().removePrefix("✓ ").let { if (done()) "✓ $it" else it }
-        }
         // Started while the app is visible, which is what lets it keep the microphone in the background.
         if (hasMicrophone()) MicService.start(this)
+        show(nav.selectedItemId)
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) = onResume()
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        show(nav.selectedItemId)
+    }
 
-    private fun step(parent: LinearLayout, label: String, done: () -> Boolean, action: () -> Unit) {
-        val button = Button(this).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { action() }
+    private fun show(tab: Int) {
+        content.removeAllViews()
+        val page = when (tab) {
+            R.id.nav_history -> historyPage()
+            R.id.nav_settings -> settingsPage()
+            else -> homePage()
         }
-        steps += button to done
-        parent.addView(button)
+        content.addView(page, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
     }
 
-    /** Fills the mode picker from the gateway. "Automatic" lets the gateway choose by app. */
-    private fun loadModes(spinner: Spinner) {
+    // MARK: Home
+
+    private fun homePage(): View = page {
+        val missing = missingSteps()
+        add(statusLine(if (missing.isEmpty()) "Ready. Tap the bubble in any text field." else "A few steps before the bubble can type for you.", missing.isEmpty()))
+        if (missing.isNotEmpty()) add(setupCard())
+
+        add(sectionTitle("Speak in"))
+        val languages = ChipGroup(this@MainActivity).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+            val current = Prefs.language(this@MainActivity)
+            val options = listOf("auto" to "Auto", "en" to "English", "kn" to "ಕನ್ನಡ", "mixed" to "Mixed") +
+                (if (current !in Prefs.LANGUAGES) listOf(current to languageLabel(current)) else emptyList())
+            for ((code, label) in options) {
+                addView(choiceChip(label, code == current) { Prefs.setLanguage(this@MainActivity, code) })
+            }
+        }
+        add(languages)
+        add(caption("Long-press the bubble to switch between these without opening Maatu."))
+
+        add(sectionTitle("Mode"))
+        val modes = ChipGroup(this@MainActivity).apply { isSingleSelection = true; isSelectionRequired = true; isSingleLine = true }
+        modes.addView(choiceChip("Automatic", Prefs.modeId(this@MainActivity).isEmpty()) { Prefs.setModeId(this@MainActivity, "") })
+        add(HorizontalScrollView(this@MainActivity).apply { isHorizontalScrollBarEnabled = false; addView(modes) })
+        loadModes(modes)
+
+        add(sectionTitle("Try it"))
+        add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
+            hint = "Tap here, then tap the bubble and speak"
+            addView(TextInputEditText(context).apply { minLines = 3; gravity = Gravity.TOP or Gravity.START })
+        })
+
+        add(sectionTitle("Last dictation"))
+        add(lastDelivery())
+    }
+
+    /** The last text that reached an app, with its postmark. */
+    private fun lastDelivery(): View {
+        val delivery = Prefs.lastDelivery(this)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val postmark = PostmarkView(this).apply { contentDescription = null }
+        if (delivery == null) {
+            postmark.color = getColor(R.color.rule)
+            postmark.destination = "Maatu"
+            text.addView(body("Your last dictation shows here with the app it went to."))
+        } else {
+            postmark.destination = delivery.app
+            postmark.date = Date(delivery.time)
+            text.addView(body(delivery.text).apply { maxLines = 5 })
+            text.addView(caption("Sent to ${delivery.app} ${DateUtils.getRelativeTimeSpanString(delivery.time)}".replace(" 0 minutes ago", " just now")))
+            text.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                this.text = "Copy"
+                setIconResource(R.drawable.ic_copy)
+                setOnClickListener { copy(delivery.text) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() })
+        }
+        row.addView(text, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(postmark, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt()).apply { marginStart = (16 * dp).toInt() })
+        return row
+    }
+
+    // MARK: Setup
+
+    private enum class Step { GATEWAY, MICROPHONE, OVERLAY, ACCESSIBILITY, BATTERY }
+
+    private fun missingSteps(): List<Step> = buildList {
+        if (!gatewaySet()) add(Step.GATEWAY)
+        if (!hasMicrophone()) add(Step.MICROPHONE)
+        if (!Settings.canDrawOverlays(this@MainActivity)) add(Step.OVERLAY)
+        if (!accessibilityOn()) add(Step.ACCESSIBILITY)
+        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) add(Step.BATTERY)
+    }
+
+    /** The steps still to do, each with the one button that does it. Disappears once everything is allowed. */
+    private fun setupCard(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(getColor(R.color.sheet), getColor(R.color.rule))
+        setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+        val missing = missingSteps()
+        val all = listOf(Step.GATEWAY, Step.MICROPHONE, Step.OVERLAY, Step.ACCESSIBILITY, Step.BATTERY)
+        all.forEachIndexed { index, step ->
+            if (index > 0) addView(MaterialDivider(context))
+            addView(stepRow(index + 1, step, step !in missing))
+        }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() }
+    }
+
+    private fun stepRow(number: Int, step: Step, done: Boolean): View {
+        val (title, detail, action) = when (step) {
+            Step.GATEWAY -> Triple("Connect your gateway", "The address and token of your own gateway.", "Connect")
+            Step.MICROPHONE -> Triple("Allow the microphone", "Maatu listens only while the bubble is red.", "Allow")
+            Step.OVERLAY -> Triple("Show over other apps", "So the bubble can float over the app you type in.", "Allow")
+            Step.ACCESSIBILITY -> Triple("Turn on Maatu in Accessibility", "This is how text reaches the field. If it is greyed out: App info › ⋮ › Allow restricted settings.", "Open")
+            Step.BATTERY -> Triple("Let it run in the background", "Stops Android from closing the bubble.", "Allow")
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+        }
+        val marker = if (done) ImageView(this).apply {
+            setImageResource(R.drawable.ic_check)
+            imageTintList = ColorStateList.valueOf(getColor(R.color.on_tint))
+            background = circle(getColor(R.color.tint))
+            setPadding((5 * dp).toInt(), (5 * dp).toInt(), (5 * dp).toInt(), (5 * dp).toInt())
+            contentDescription = "Done"
+        } else TextView(this).apply {
+            text = number.toString()
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.ink_secondary))
+            background = ring(getColor(R.color.outline))
+        }
+        row.addView(marker, LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply { marginEnd = (14 * dp).toInt() })
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(TextView(this).apply {
+            text = title
+            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
+            setTextColor(getColor(if (done) R.color.ink_secondary else R.color.ink))
+        })
+        if (!done) words.addView(caption(detail))
+        row.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (!done) row.addView(tonalButton().apply {
+            text = action
+            setOnClickListener { act(step) }
+        })
+        return row
+    }
+
+    private fun act(step: Step) {
+        when (step) {
+            Step.GATEWAY -> nav.selectedItemId = R.id.nav_settings
+            Step.MICROPHONE -> {
+                val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
+                requestPermissions(permissions.toTypedArray(), 1)
+            }
+            Step.OVERLAY -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            Step.ACCESSIBILITY -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Step.BATTERY -> startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        }
+    }
+
+    // MARK: History
+
+    private fun historyPage(): View = page {
+        val stats = caption("Loading…")
+        add(stats)
+        val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        add(list)
         thread {
-            val rows = runCatching { JSONArray(Gateway.get(this, "modes")) }.getOrNull() ?: return@thread
-            val ids = listOf("") + (0 until rows.length()).map { rows.getJSONObject(it).optString("id") }
-            val names = listOf("Automatic") + (0 until rows.length()).map { rows.getJSONObject(it).optString("name") }
+            val result = runCatching {
+                val week = JSONObject(Gateway.get(this@MainActivity, "stats")).getJSONObject("this_week")
+                val rows = JSONArray(Gateway.get(this@MainActivity, "history?limit=100"))
+                week to (0 until rows.length()).map { rows.getJSONObject(it) }
+            }
             runOnUiThread {
-                spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
-                spinner.setSelection(ids.indexOf(Prefs.modeId(this)).coerceAtLeast(0))
-                spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = Prefs.setModeId(this@MainActivity, ids[position])
-                    override fun onNothingSelected(parent: AdapterView<*>?) {}
+                result.onFailure { stats.text = it.message ?: "Could not load history" }
+                result.onSuccess { (week, rows) ->
+                    val speed = if (week.isNull("words_per_minute")) "" else " · ${week.optInt("words_per_minute")} words a minute"
+                    stats.text = "This week: ${week.optInt("dictations")} dictations · ${week.optInt("words")} words$speed"
+                    if (rows.isEmpty()) {
+                        list.addView(emptyState("Nothing dictated yet", "Tap the bubble in any text field and speak. Each dictation lands here with where it went."))
+                    }
+                    var day = ""
+                    for (row in rows) {
+                        val date = gatewayDate(row.optString("created_at"))
+                        val label = DateUtils.getRelativeTimeSpanString(date.time, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+                        if (label != day) {
+                            day = label
+                            list.addView(sectionTitle(label))
+                        }
+                        list.addView(historyRow(row, date))
+                    }
                 }
             }
         }
     }
 
-    private fun choice(options: List<String>, current: String, onPick: (String) -> Unit) = Spinner(this).apply {
-        adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
-        setSelection(options.indexOf(current).coerceAtLeast(0))
-        onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = onPick(options[position])
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+    /** A dictation: its text and where it came from, the postmark on the right. Tap to copy. */
+    private fun historyRow(row: JSONObject, date: Date): View {
+        val text = row.optString("text")
+        val app = appLabel(if (row.isNull("app")) "" else row.optString("app"))
+        val language = languageLabel(row.optString("language"))
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (72 * dp).toInt()
+            setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+            isClickable = true
+            isFocusable = true
+            foreground = getDrawable(android.R.drawable.list_selector_background)
+            contentDescription = "$text. $app, $language. Tap to copy."
+            setOnClickListener { copy(text) }
+        }
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(body(text).apply { maxLines = 4 })
+        val device = if (row.optString("device") == "mac") " · from your Mac" else ""
+        words.addView(caption("$app · $language · ${row.optInt("words")} words$device"))
+        item.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        item.addView(PostmarkView(this).apply {
+            destination = app
+            caption = language
+            this.date = date
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams((58 * dp).toInt(), (58 * dp).toInt()).apply { marginStart = (14 * dp).toInt() })
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(item)
+            addView(MaterialDivider(context))
         }
     }
+
+    // MARK: Settings
+
+    private fun settingsPage(): View = page {
+        add(sectionTitle("Gateway"))
+        val endpoint = field("Gateway address", Prefs.endpoint(this@MainActivity), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val token = field(if (Prefs.token(this@MainActivity).isEmpty()) "Token" else "Token (saved; leave empty to keep)", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+            endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
+        }
+        add(endpoint)
+        add(token)
+        val result = caption("")
+        add(MaterialButton(this@MainActivity).apply {
+            text = "Save and connect"
+            setOnClickListener {
+                Prefs.setEndpoint(this@MainActivity, endpoint.editText?.text.toString())
+                token.editText?.text?.toString()?.takeIf { it.isNotBlank() }?.let { Prefs.setToken(this@MainActivity, it) }
+                token.editText?.text?.clear()
+                result.text = "Connecting…"
+                thread {
+                    val check = runCatching { JSONObject(Gateway.get(this@MainActivity, "stats")) }
+                    runOnUiThread {
+                        result.text = check.fold({ "Connected." }, { it.message ?: "Could not connect" })
+                        result.setTextColor(getColor(if (check.isSuccess) R.color.tint else R.color.held))
+                    }
+                }
+            }
+        })
+        add(result)
+        add(caption("Your own Cloudflare Worker. The token is encrypted with a key kept in this phone's keystore."))
+
+        add(sectionTitle("Writing"))
+        add(label("Cleanup"))
+        val cleanupNote = caption(cleanupText(Prefs.cleanup(this@MainActivity)))
+        add(toggleGroup(listOf("full" to "Full", "light" to "Light", "off" to "Off"), Prefs.cleanup(this@MainActivity)) {
+            Prefs.setCleanup(this@MainActivity, it)
+            cleanupNote.text = cleanupText(it)
+        })
+        add(cleanupNote)
+        add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
+            hint = "Language"
+            val codes = Prefs.ALL_LANGUAGES
+            val view = MaterialAutoCompleteTextView(context).apply {
+                inputType = InputType.TYPE_NULL
+                setSimpleItems(codes.map { languageLabel(it) }.toTypedArray())
+                setText(languageLabel(Prefs.language(this@MainActivity)), false)
+                setOnItemClickListener { _, _, position, _ -> Prefs.setLanguage(this@MainActivity, codes[position]) }
+            }
+            addView(view)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (16 * dp).toInt() }
+        })
+        add(switchRow("Keep a text history", "Text only, on your gateway. Audio is never kept.", Prefs.historyOn(this@MainActivity)) { Prefs.setHistoryOn(this@MainActivity, it) })
+
+        add(sectionTitle("Bubble"))
+        add(label("Size"))
+        add(toggleGroup(listOf("44" to "Small", "56" to "Medium", "72" to "Large"), Prefs.bubbleSize(this@MainActivity).toString()) {
+            Prefs.setBubbleSize(this@MainActivity, it.toInt())
+        })
+        val hidden = field("Hide in these apps", Prefs.hiddenApps(this@MainActivity), InputType.TYPE_CLASS_TEXT).apply {
+            helperText = "Package names, separated by commas. Payment apps are included."
+        }
+        add(hidden)
+        add(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(tonalButton().apply {
+                text = "Save"
+                setOnClickListener {
+                    Prefs.setHiddenApps(this@MainActivity, hidden.editText?.text.toString())
+                    snack("Saved")
+                }
+            })
+            addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = if (System.currentTimeMillis() < Prefs.snoozedUntil(this@MainActivity)) "Show it again" else "Hide for an hour"
+                setOnClickListener {
+                    val snoozed = System.currentTimeMillis() < Prefs.snoozedUntil(this@MainActivity)
+                    Prefs.setSnoozedUntil(this@MainActivity, if (snoozed) 0 else System.currentTimeMillis() + 3_600_000)
+                    text = if (snoozed) "Hide for an hour" else "Show it again"
+                    snack(if (snoozed) "The bubble is back" else "Hidden for an hour")
+                }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * dp).toInt() })
+        })
+        add(caption("Tap to start and again to send. Long-press while listening to cancel. Drag to move. Select text first to speak an edit."))
+
+        add(sectionTitle("Permissions"))
+        add(setupCard())
+        add(caption("After the phone restarts, open Maatu once so the bubble can use the microphone again."))
+    }
+
+    private fun cleanupText(level: String) = when (level) {
+        "light" -> "Punctuation and capitals only. Every word you said stays."
+        "off" -> "Exactly what was heard, as fast as possible."
+        else -> "Removes um and uh, keeps only your correction when you change your mind, and fixes punctuation."
+    }
+
+    // MARK: Building blocks
+
+    /** A scrolling page with 16dp gutters. */
+    private fun page(build: LinearLayout.() -> Unit): View {
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt())
+            build()
+        }
+        return NestedScrollView(this).apply { addView(column) }
+    }
+
+    private fun LinearLayout.add(view: View) {
+        if (view.layoutParams == null) view.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        addView(view)
+    }
+
+    private fun sectionTitle(text: String) = TextView(this).apply {
+        this.text = text
+        setTextAppearance(R.style.Maatu_SectionTitle)
+        setPadding(0, (24 * dp).toInt(), 0, (8 * dp).toInt())
+        ViewCompat.setAccessibilityHeading(this, true)
+    }
+
+    private fun label(text: String) = TextView(this).apply {
+        this.text = text
+        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+        setTextColor(getColor(R.color.ink))
+        setPadding(0, 0, 0, (6 * dp).toInt())
+    }
+
+    private fun body(text: String) = TextView(this).apply {
+        this.text = text
+        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+        setTextColor(getColor(R.color.ink))
+    }
+
+    private fun caption(text: String) = TextView(this).apply {
+        this.text = text
+        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+        setTextColor(getColor(R.color.ink_secondary))
+        setPadding(0, (4 * dp).toInt(), 0, 0)
+    }
+
+    private fun statusLine(text: String, ready: Boolean) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt())
+        addView(View(context).apply { background = circle(getColor(if (ready) R.color.tint else R.color.held)) },
+            LinearLayout.LayoutParams((8 * dp).toInt(), (8 * dp).toInt()).apply { marginEnd = (10 * dp).toInt() })
+        addView(TextView(context).apply {
+            this.text = text
+            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(getColor(R.color.ink_secondary))
+        })
+    }
+
+    /** Material 3's tonal button: this library version has the style but no attribute for it, so the colours are set here. */
+    private fun tonalButton() = MaterialButton(this).apply {
+        backgroundTintList = ColorStateList.valueOf(getColor(R.color.tint_container))
+        setTextColor(getColor(R.color.on_tint_container))
+    }
+
+    private fun choiceChip(text: String, checked: Boolean, onPick: () -> Unit) =
+        Chip(this).apply {
+            setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, com.google.android.material.R.style.Widget_Material3_Chip_Filter))
+            this.text = text
+            isCheckable = true
+            isChecked = checked
+            setOnCheckedChangeListener { _, on -> if (on) onPick() }
+        }
+
+    private fun toggleGroup(options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) =
+        MaterialButtonToggleGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+            for ((value, title) in options) {
+                val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    id = View.generateViewId()
+                    text = title
+                    tag = value
+                }
+                addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                if (value == current) check(button.id)
+            }
+            addOnButtonCheckedListener { group, id, checked -> if (checked) onPick(group.findViewById<View>(id).tag as String) }
+        }
+
+    private fun field(hint: String, value: String, type: Int) =
+        TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
+            this.hint = hint
+            addView(TextInputEditText(context).apply {
+                inputType = type
+                // Password fields default to monospace; keep the hint in the same face as every other field.
+                typeface = android.graphics.Typeface.DEFAULT
+                setText(value)
+            })
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() }
+        }
+
+    private fun switchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, (16 * dp).toInt(), 0, (8 * dp).toInt())
+        val words = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(title).apply { setPadding(0, 0, 0, 0) })
+            addView(caption(detail))
+        }
+        addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(MaterialSwitch(context).apply {
+            isChecked = checked
+            contentDescription = title
+            setOnCheckedChangeListener { _, on -> onChange(on) }
+        })
+    }
+
+    private fun emptyState(title: String, message: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding((16 * dp).toInt(), (48 * dp).toInt(), (16 * dp).toInt(), (48 * dp).toInt())
+        addView(TextView(context).apply {
+            text = title
+            gravity = Gravity.CENTER
+            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
+            setTextColor(getColor(R.color.ink))
+        })
+        addView(caption(message).apply { gravity = Gravity.CENTER })
+    }
+
+    private fun circle(color: Int) = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(color) }
+
+    private fun ring(color: Int) = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setStroke((1.5f * dp).toInt(), color)
+    }
+
+    private fun rounded(fill: Int, stroke: Int) = android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = 16 * dp
+        setColor(fill)
+        setStroke((1 * dp).toInt(), stroke)
+    }
+
+    private fun snack(message: String) = Snackbar.make(root, message, Snackbar.LENGTH_SHORT).setAnchorView(nav).show()
+
+    private fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Maatu", text))
+        // Android 13 and later show their own copy confirmation.
+        if (Build.VERSION.SDK_INT < 33) snack("Copied")
+    }
+
+    // MARK: Data
+
+    /** Fills the mode chips from the gateway. "Automatic" lets the gateway choose by app. */
+    private fun loadModes(group: ChipGroup) {
+        thread {
+            val rows = runCatching { JSONArray(Gateway.get(this, "modes")) }.getOrNull() ?: return@thread
+            runOnUiThread {
+                for (i in 0 until rows.length()) {
+                    val mode = rows.getJSONObject(i)
+                    val id = mode.optString("id")
+                    group.addView(choiceChip(mode.optString("name"), id == Prefs.modeId(this)) { Prefs.setModeId(this, id) })
+                }
+            }
+        }
+    }
+
+    private fun languageLabel(code: String) = mapOf(
+        "auto" to "Auto-detect", "en" to "English", "kn" to "ಕನ್ನಡ Kannada", "mixed" to "Mixed Kannada and English", "hi" to "हिन्दी Hindi",
+        "ta" to "தமிழ் Tamil", "te" to "తెలుగు Telugu", "ml" to "മലയാളം Malayalam", "mr" to "मराठी Marathi", "bn" to "বাংলা Bengali",
+        "es" to "Español", "fr" to "Français", "de" to "Deutsch", "ja" to "日本語",
+    ).getOrElse(code) { code.uppercase() }
+
+    private fun appLabel(id: String): String {
+        if (id.isEmpty()) return "Unknown app"
+        runCatching { return packageManager.getApplicationLabel(packageManager.getApplicationInfo(id, 0)).toString() }
+        // A Mac app or a site: keep a site as it is, otherwise the last part of the id.
+        val parts = id.split(".")
+        return if (parts.size <= 2 || parts[0] !in setOf("com", "org", "net", "app", "io", "dev")) id
+        else parts.last().replaceFirstChar { it.uppercase() }
+    }
+
+    private fun gatewayDate(text: String): Date = runCatching {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(text)
+    }.getOrNull() ?: Date()
+
+    private fun gatewaySet() = Prefs.endpoint(this).startsWith("https://") && Prefs.token(this).isNotEmpty()
 
     private fun hasMicrophone() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 

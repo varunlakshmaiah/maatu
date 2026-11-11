@@ -40,3 +40,7 @@ worker-configuration.d.ts
 
 # Local Worker config (copy of wrangler.example.jsonc with your own database id)
 worker/wrangler.jsonc
+
+# Design review captures (contain real dictation text and the gateway address)
+.impeccable/review/
+.impeccable/mocks/

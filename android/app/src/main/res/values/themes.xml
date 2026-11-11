@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Maatu" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/tint</item>
+        <item name="colorOnPrimary">@color/on_tint</item>
+        <item name="colorPrimaryContainer">@color/tint_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_tint_container</item>
+        <item name="colorSecondary">@color/ink_secondary</item>
+        <item name="colorOnSecondary">@color/sheet_high</item>
+        <item name="colorSecondaryContainer">@color/tint_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_tint_container</item>
+        <item name="colorTertiary">@color/stamp</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="colorSurface">@color/paper</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/ink_secondary</item>
+        <item name="colorSurfaceContainerLowest">@color/sheet_high</item>
+        <item name="colorSurfaceContainerLow">@color/sheet_low</item>
+        <item name="colorSurfaceContainer">@color/sheet</item>
+        <item name="colorSurfaceContainerHigh">@color/sheet</item>
+        <item name="colorSurfaceContainerHighest">@color/rail</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/rule</item>
+        <!-- Errors here are held deliveries and bad input, never the live microphone: they take the amber. -->
+        <item name="colorError">@color/held</item>
+        <item name="colorOnError">@color/on_held</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+    </style>
+
+    <style name="Maatu.SectionTitle" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textColor">@color/ink_secondary</item>
+    </style>
+</resources>
