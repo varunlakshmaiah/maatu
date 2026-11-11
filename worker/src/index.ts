@@ -64,7 +64,8 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   // Timings and provider only: transcript text never goes to logs.
   console.log(JSON.stringify({ route: "/dictate", mode, provider: stt.provider, language: stt.language, cleanup: level, bytes: input.audio.byteLength, timings_ms }));
 
-  if (field("history") !== "off") {
+  // Silence transcribes to nothing; there is nothing worth keeping.
+  if (raw && field("history") !== "off") {
     const row = { raw, text, language: stt.language, provider: stt.provider, app, device: field("device"), duration_ms: timings_ms.total };
     ctx.waitUntil(saveHistory(env, row).catch((err) => console.error(`history failed: ${err instanceof Error ? err.message : err}`)));
   }

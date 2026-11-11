@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Maatu</string>
+    <string name="accessibility_description">Shows the dictation bubble when a text field is focused and types the transcribed text into it. Maatu reads the focused text field only to insert text at the cursor.</string>
+</resources>
