@@ -31,7 +31,7 @@ Phases 0–5 are built in one session (2026-11-11) on branch `build-all`. **No g
 - 2026-11-11: Snippets: a dictation that is only the trigger inserts the saved text uncleaned; a trigger inside a longer sentence is expanded in place after cleanup (the user asked for this).
 - 2026-11-11: Command Mode returns an error instead of text when the edit fails, so nothing wrong is pasted over the selection.
 - 2026-11-11: Mac app is a Swift package, not an Xcode project (no Xcode on this Mac). `@State` is avoided because its macro plugin ships only with Xcode.
-- 2026-11-11: Mac keys: hold Right Option to dictate, add Shift for the second language, hold Right Command for Command Mode. All changeable.
+- 2026-11-11: Mac keys: hold Right Option to dictate, add Shift for the second language, hold Right Command for Command Mode. Choices are limited to keys a MacBook keyboard has (Right Option, Right Command, Right Shift, Fn); Right Control removed at the user's request.
 - 2026-11-11: Mac audio is 16 kHz mono WAV built in memory.
 - 2026-11-11: Android bubble is an accessibility overlay; a microphone foreground service holds background mic access. minSdk 29. No third-party dependencies.
 - 2026-11-11: Android token is AES-GCM encrypted with an Android Keystore key.

@@ -1,8 +1,8 @@
 import AppKit
 
-/// Modifier keys that can be held to record. Raw value is the virtual key code.
+/// Modifier keys that can be held to record: the ones a MacBook keyboard has. Raw value is the virtual key code.
 enum HotKey: Int, CaseIterable, Identifiable {
-    case none = -1, rightOption = 61, rightCommand = 54, rightControl = 62, rightShift = 60, fn = 63
+    case none = -1, rightOption = 61, rightCommand = 54, rightShift = 60, fn = 63
 
     var id: Int { rawValue }
     var label: String {
@@ -10,7 +10,6 @@ enum HotKey: Int, CaseIterable, Identifiable {
         case .none: "Off"
         case .rightOption: "Right Option"
         case .rightCommand: "Right Command"
-        case .rightControl: "Right Control"
         case .rightShift: "Right Shift"
         case .fn: "Fn (Globe)"
         }
@@ -20,7 +19,6 @@ enum HotKey: Int, CaseIterable, Identifiable {
         switch self {
         case .rightOption: .option
         case .rightCommand: .command
-        case .rightControl: .control
         case .rightShift: .shift
         case .fn: .function
         case .none: []
