@@ -64,6 +64,10 @@ First round (phases 0–5):
 - 2026-11-12: Claude cleanup models go through the official Anthropic SDK (`anthropic:<model>`); Gemini, OpenAI and Groq use their OpenAI-style endpoints. All keys are Worker secrets.
 - 2026-11-12: `language` accepts any two- or three-letter code, plus mixed and auto.
 - 2026-11-12: Mac checks that need no Xcode live in `Maatu --self-test`.
+- 2026-11-12: Redesign of both apps, made without questions at the user's request. Direction: the India Post inland letter card. Letter-blue paper, printed navy ink, one printed blue for controls, postage red only while the microphone is live, burnt amber for a failed delivery. Signature: a postmark naming the app the text reached. Contract in .impeccable/surfaces/; product facts in PRODUCT.md.
+- 2026-11-12: Mac: menu bar panel replaces the menu; one Library window with a sidebar holds history, notes, meetings, files, modes, dictionary, snippets, app tone and gateway; settings in tabs; a first-run setup window opens when something is missing. A failed dictation stays held (menu bar icon and panel) until retried or discarded.
+- 2026-11-12: Mac `--snapshot <dir>` renders every screen in light and dark to PNG; use MAATU_TOKEN in the environment to avoid Keychain prompts. The Keychain token is now read once per launch.
+- 2026-11-12: Android now depends on Material Components 1.12 (and with it AndroidX). Bottom navigation Home, History, Settings; the bubble is drawn (BubbleView) instead of a text label.
 - 2026-11-11: Local secrets: `worker/.dev.vars` and `.env`, both git-ignored.
 
 ## Phase 0 voice test results

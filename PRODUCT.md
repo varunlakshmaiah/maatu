@@ -35,7 +35,7 @@ Private by construction and owned end to end: audio is never stored anywhere, th
 - Languages: English, Kannada, mixed, auto-detect, and ten more codes.
 - Audio is held in memory only. History is text only and optional. Transcript text never goes to logs.
 - The Mac app must build with `swift build` alone: no Xcode, no asset catalogs, no SwiftUI macros that need Xcode's plugins (`@State` is replaced by observable objects for that reason).
-- The Android app has no third-party dependencies, including no AndroidX or Material Components library; it uses the platform widgets and `Theme.DeviceDefault`.
+- The Android app's only dependency is Google's Material Components library (with the AndroidX it brings).
 - Latency is 1–3 s per dictation today; waiting is a real, frequent state.
 
 ## Brand Commitments
