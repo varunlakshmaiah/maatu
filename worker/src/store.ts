@@ -1,4 +1,4 @@
-import { cleanup, STYLES, summarize, type CleanupLevel } from "./cleanup";
+import { cleanup, MODEL_HOSTS, STYLES, summarize, type CleanupLevel } from "./cleanup";
 import { PROVIDERS } from "./router";
 
 export interface Term {
@@ -17,6 +17,7 @@ export interface Mode {
   language: string;
   model: string;
   translate: string;
+  examples: string;
 }
 export type Settings = Record<string, string>;
 
@@ -35,13 +36,17 @@ const settingDefaults = (env: Env): Settings => ({
   style_work: "neutral",
   style_email: "formal",
   style_other: "neutral",
+  voice_samples: "", // messages the user wrote, for tone
+  client_prefs: "", // app-local preferences, synced between the user's devices
 });
 
 const isProviderList = (v: string) => v.split(",").every((name) => name.trim() in PROVIDERS);
 const SETTING_RULES: Record<string, (value: string) => boolean> = {
   providers_en: isProviderList,
   providers_kn: isProviderList,
-  cleanup_model: (v) => v === "" || v.startsWith("@cf/") || /^(groq|openai):.+/.test(v),
+  cleanup_model: (v) => v === "" || v.startsWith("@cf/") || MODEL_HOSTS.some((host) => v.startsWith(`${host}:`) && v.length > host.length + 1),
+  voice_samples: (v) => v.length <= 4000,
+  client_prefs: (v) => v.length <= 8000,
   retention_days: (v) => /^\d{1,4}$/.test(v),
   style_personal: (v) => STYLES.includes(v),
   style_work: (v) => STYLES.includes(v),
@@ -60,7 +65,7 @@ export async function loadContext(env: Env, app: string | null, site: string | n
       env.DB.prepare('SELECT "trigger", content FROM snippets'),
       // An explicit per-app or per-site style wins over the category default.
       env.DB.prepare("SELECT style FROM app_styles WHERE app IN (?, ?) ORDER BY app = ? DESC").bind(site ?? "", app ?? "", site ?? ""),
-      env.DB.prepare("SELECT id, name, instructions, apps, language, model, translate FROM modes ORDER BY id"),
+      env.DB.prepare("SELECT id, name, instructions, apps, language, model, translate, examples FROM modes ORDER BY id"),
       env.DB.prepare("SELECT key, value FROM settings"),
     ]);
     for (const row of stored.results as { key: string; value: string }[]) settings[row.key] = row.value;
@@ -187,7 +192,7 @@ interface Table {
 const TABLES: Record<string, Table> = {
   dictionary: { table: "terms", cols: ["spoken", "written"], optional: ["spoken"], max: 5000 },
   snippets: { table: "snippets", cols: ["trigger", "content"], optional: [], max: 5000 },
-  modes: { table: "modes", cols: ["name", "instructions", "apps", "language", "model", "translate"], optional: ["instructions", "apps", "language", "model", "translate"], max: 5000 },
+  modes: { table: "modes", cols: ["name", "instructions", "apps", "language", "model", "translate", "examples"], optional: ["instructions", "apps", "language", "model", "translate", "examples"], max: 5000 },
   notes: { table: "notes", cols: ["title", "content"], optional: ["title"], max: 200_000 },
   meetings: { table: "meetings", cols: ["title", "transcript", "summary"], optional: ["transcript", "summary"], max: 500_000 },
 };
@@ -342,7 +347,7 @@ async function history(request: Request, env: Env, id?: string, action?: string)
     const mode = pickMode(context.modes, input?.mode_id ? String(input.mode_id) : null, null, null);
     const level = (["full", "light", "off"].includes(String(input?.cleanup)) ? input!.cleanup : "full") as CleanupLevel;
     const text = applyTerms(
-      await cleanup(env, row.raw, { level, style: resolveStyle(context, row.app, null), instructions: mode?.instructions, model: mode?.model || context.settings.cleanup_model, translate: mode?.translate === "1" }),
+      await cleanup(env, row.raw, { level, style: resolveStyle(context, row.app, null), instructions: mode?.instructions, model: mode?.model || context.settings.cleanup_model, translate: mode?.translate === "1", examples: mode?.examples, voiceSamples: context.settings.voice_samples }),
       context.terms,
     );
     await env.DB.prepare("UPDATE history SET text = ?, words = ?, mode = ? WHERE id = ?").bind(text, countWords(text), mode?.name ?? null, id).run();

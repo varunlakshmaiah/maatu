@@ -1,15 +1,19 @@
+import { splitWav } from "./audio";
 import { authorized } from "./auth";
 import { cleanup, edit, type CleanupLevel } from "./cleanup";
 import { transcribe } from "./router";
 import { mcp } from "./mcp";
 import { applyLayout, applyTerms, dataRoute, findSnippet, loadContext, pickMode, resolveStyle, saveHistory } from "./store";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 // shortcut: 25 MB matches the OpenAI transcription limit; the real Workers AI ceiling is unmeasured, chunk long audio if it turns out lower.
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_SELECTED_CHARS = 20_000;
 
-const LANGUAGES = ["en", "kn", "mixed", "auto"];
+// A two- or three-letter language code, or the two detect-it-yourself values.
+const isLanguage = (value: string) => /^([a-z]{2,3}|mixed|auto)$/.test(value);
+// At most this many pieces of a long recording are transcribed at once.
+const PARALLEL_PIECES = 4;
 const CLEANUP_LEVELS = ["full", "light", "off"];
 const MODES = ["dictate", "command"];
 
@@ -38,7 +42,7 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   };
 
   const requested = field("language") ?? "auto";
-  if (!LANGUAGES.includes(requested)) return error(400, "language must be en, kn, mixed or auto");
+  if (!isLanguage(requested)) return error(400, "language must be a language code such as en or kn, or mixed or auto");
   const level = field("cleanup") ?? "full";
   if (!CLEANUP_LEVELS.includes(level)) return error(400, "cleanup must be full, light or off");
   const action = field("mode") ?? "dictate";
@@ -54,9 +58,16 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   // D1 first: the dictionary is the speech model's recognition hint, and the mode can set the language.
   const context = await loadContext(env, app, site);
   const mode = pickMode(context.modes, field("mode_id"), app, site);
-  const language = mode && LANGUAGES.includes(mode.language) ? mode.language : requested;
+  const language = mode && isLanguage(mode.language) ? mode.language : requested;
   const order = language === "kn" || language === "mixed" ? context.settings.providers_kn : context.settings.providers_en;
-  const stt = await transcribe(env, input.audio, { language, terms: context.terms.map((t) => t.written) }, order);
+  // A long recording is transcribed in pieces and joined.
+  const pieces = splitWav(input.audio);
+  const parts: Awaited<ReturnType<typeof transcribe>>[] = [];
+  for (let i = 0; i < pieces.length; i += PARALLEL_PIECES) {
+    const batch = pieces.slice(i, i + PARALLEL_PIECES);
+    parts.push(...(await Promise.all(batch.map((piece) => transcribe(env, piece, { language, terms: context.terms.map((t) => t.written) }, order)))));
+  }
+  const stt = { ...parts[0], text: parts.map((part) => part.text).filter(Boolean).join(" ") };
   const raw = applyLayout(applyTerms(stt.text, context.terms));
   const sttDone = Date.now();
 
@@ -73,6 +84,8 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
       instructions: mode?.instructions,
       model,
       translate: mode?.translate === "1",
+      examples: mode?.examples,
+      voiceSamples: context.settings.voice_samples,
       context: { app: site ?? app, field: field("context_field"), clipboard: field("context_clipboard"), selected },
     });
     text = applyTerms(text, context.terms);
@@ -108,6 +121,11 @@ export default {
   async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return Response.json({ ok: true, version: VERSION });
+    // Per-address limit, checked before the token so that guessing tokens is slow too.
+    if (env.LIMITER) {
+      const { success } = await env.LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
+      if (!success) return error(429, "too many requests, slow down");
+    }
     if (!authorized(request, env)) return error(401, "unauthorized");
     try {
       if (request.method === "POST" && pathname === "/dictate") return await dictate(request, env, ctx);

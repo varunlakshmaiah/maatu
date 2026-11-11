@@ -21,7 +21,8 @@ export interface Provider {
   transcribe(env: Env, audio: ArrayBuffer, opts: SttOptions): Promise<Transcript>;
 }
 
-const STT_TIMEOUT_MS = 20_000;
+// A 60-second piece of a long recording took about 20 s when measured (2026-11-11).
+const STT_TIMEOUT_MS = 60_000;
 export const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs, groq };
 
 // `mixed` and `auto` mean "let the model detect"; anything else is forced.

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { splitWav } from "../src/audio";
 import { withTimeout } from "../src/router";
 import { fakeD1 } from "./d1";
 
@@ -110,7 +111,7 @@ describe("gateway", () => {
     const { call } = makeEnv(RAW);
     const bad: Record<string, string | Blob>[] = [
       { language: "en" },
-      { audio: audio(), language: "fr" },
+      { audio: audio(), language: "french" },
       { audio: audio(), cleanup: "max" },
       { audio: audio(), mode: "sing" },
       { audio: audio(), mode: "command" },
@@ -398,6 +399,80 @@ describe("dictionary learning, history tools, notes, meetings, MCP", () => {
     expect(JSON.parse(hit.result.content[0].text)).toMatchObject([{ text: CLEAN }]);
     const bad = (await (await rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "add_dictionary_term", arguments: {} } })).json()) as any;
     expect(bad.result.isError).toBe(true);
+  });
+});
+
+describe("limits, long audio and hosted models", () => {
+  it("returns 429 when the rate limit is hit, before checking the token", async () => {
+    const { env, call, run } = makeEnv(RAW);
+    (env as any).LIMITER = { limit: vi.fn(async () => ({ success: false })) };
+    expect((await call(post("/dictate", { audio: audio() }, "wrong"))).status).toBe(429);
+    expect((await call(new Request("https://maatu.test/health"))).status).toBe(200);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  // 16 kHz mono 16-bit WAV: loud everywhere except a quiet stretch around `quietAt` seconds.
+  function wav(seconds: number, quietAt: number) {
+    const rate = 16000;
+    const samples = new Int16Array(seconds * rate).fill(8000);
+    samples.fill(0, (quietAt - 0.5) * rate, (quietAt + 0.5) * rate);
+    const buffer = new ArrayBuffer(44 + samples.byteLength);
+    const view = new DataView(buffer);
+    const put = (at: number, text: string) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    put(0, "RIFF"); view.setUint32(4, 36 + samples.byteLength, true); put(8, "WAVEfmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    put(36, "data"); view.setUint32(40, samples.byteLength, true);
+    new Int16Array(buffer, 44).set(samples);
+    return buffer;
+  }
+
+  it("cuts a long recording at a quiet moment and joins the pieces", async () => {
+    const pieces = splitWav(wav(130, 61));
+    expect(pieces.length).toBe(3);
+    // The cut lands inside the quiet second around 61 s, not at exactly 60 s.
+    const firstSeconds = (pieces[0].byteLength - 44) / 32000;
+    expect(firstSeconds).toBeGreaterThan(60.4);
+    expect(firstSeconds).toBeLessThan(61.6);
+    expect(pieces.reduce((n, piece) => n + piece.byteLength - 44, 0)).toBe(130 * 32000);
+    expect(splitWav(wav(30, 10)).length).toBe(1);
+    expect(splitWav(new Uint8Array([1, 2, 3]).buffer).length).toBe(1);
+
+    const { call, run } = makeEnv("part");
+    const res = await call(post("/dictate", { audio: new File([wav(130, 61)], "a.wav"), cleanup: "off" }));
+    expect(await res.json()).toMatchObject({ raw: "part part part" });
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+
+  it("calls Claude and Gemini with the user's own keys", async () => {
+    const { env, call } = makeEnv(RAW);
+    (env as any).ANTHROPIC_API_KEY = "ak";
+    (env as any).GEMINI_API_KEY = "gk";
+    const fetchMock = vi.fn(async (url: any, _init?: any) =>
+      String(url?.url ?? url).includes("anthropic.com")
+        ? Response.json({ id: "msg_1", type: "message", role: "assistant", model: "m", stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: CLEAN }], usage: { input_tokens: 1, output_tokens: 1 } })
+        : Response.json({ choices: [{ message: { content: "from gemini" } }] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await call(api("PUT", "/settings", { cleanup_model: "anthropic:" }))).status).toBe(400);
+    await call(api("PUT", "/settings", { cleanup_model: "anthropic:claude-haiku-5-5" }));
+    expect(await (await call(post("/dictate", { audio: audio() }))).json()).toMatchObject({ text: CLEAN });
+    expect(String(fetchMock.mock.calls[0][0]?.url ?? fetchMock.mock.calls[0][0])).toContain("api.anthropic.com/v1/messages");
+    await call(api("PUT", "/settings", { cleanup_model: "gemini:gemini-flash" }));
+    expect(await (await call(post("/dictate", { audio: audio() }))).json()).toMatchObject({ text: RAW });
+    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("generativelanguage.googleapis.com");
+  });
+
+  it("gives cleanup the mode's examples and the user's writing samples, and accepts other languages", async () => {
+    const { call, run } = makeEnv(RAW, async () => ({ response: CLEAN }));
+    await call(api("PUT", "/settings", { voice_samples: "ok cool, see you at 5" }));
+    await call(api("POST", "/modes", { name: "Standup", instructions: "Three bullets.", examples: "- Did X\n- Doing Y", apps: "com.example.app" }));
+    await call(post("/dictate", { audio: audio(), app: "com.example.app", language: "hi" }));
+    const system = run.mock.calls[1][1].messages[0].content as string;
+    expect(system).toContain("- Did X");
+    expect(system).toContain("ok cool, see you at 5");
+    expect(run.mock.calls[0][1]).toMatchObject({ language: "hi" });
+    expect((await call(post("/dictate", { audio: audio(), language: "english" }))).status).toBe(400);
   });
 });
 

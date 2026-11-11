@@ -20,6 +20,8 @@
     "PROVIDERS_EN": "cloudflare,elevenlabs",
     "PROVIDERS_KN": "cloudflare,elevenlabs"
   },
+  // 120 requests a minute per address. The dictation apps stay far below this.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   // Logs carry timings and provider names only, never transcript text (plan §12)
   "observability": { "enabled": true }
 }
