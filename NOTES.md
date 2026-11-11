@@ -37,6 +37,7 @@ Phases 0–5 are built in one session (2026-11-11) on branch `build-all`. **No g
 - 2026-11-11: Android token is AES-GCM encrypted with an Android Keystore key.
 - 2026-11-11: Audio over 25 MB is rejected with 413 (placeholder limit).
 - 2026-11-11: Worker tests run in plain vitest with a fake AI binding and a `node:sqlite` stand-in for D1 that runs the real migrations.
+- 2026-11-11: Repository scrubbed for open-sourcing: names, location, the live gateway URL and the D1 database id are replaced with placeholders in every commit. The real Worker config is `worker/wrangler.jsonc` (git-ignored, copied from `wrangler.example.jsonc`). Mac bundle id is now `app.maatu`.
 - 2026-11-11: Local secrets: `worker/.dev.vars` and `.env`, both git-ignored.
 
 ## Phase 0 voice test results
@@ -59,4 +60,4 @@ Scribe needed: —
 - Android has no Command Mode and no history switch.
 
 ## Next step
-The user runs the Phase 0 voice test with his own recordings, then walks the gates in order (see README "Testing each phase"), tagging `phase-N` as each passes.
+The user runs the Phase 0 voice test with their own recordings, then walks the gates in order (see README "Testing each phase"), tagging `phase-N` as each passes.

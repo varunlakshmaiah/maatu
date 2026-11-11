@@ -20,6 +20,7 @@ You need a Cloudflare account (the free plan is enough to start), Node 22+, and 
 ```
 cd worker
 npm install
+cp wrangler.example.jsonc wrangler.jsonc   # your local config, git-ignored
 npx wrangler d1 create maatu          # put the printed database_id into wrangler.jsonc
 npx wrangler d1 migrations apply maatu --remote
 openssl rand -hex 32                   # your token
