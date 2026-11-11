@@ -23,6 +23,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".HistoryActivity" android:exported="false" android:label="History" />
+
         <service
             android:name=".MaatuService"
             android:exported="true"

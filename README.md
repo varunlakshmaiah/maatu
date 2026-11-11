@@ -8,6 +8,21 @@ Private voice dictation: hold a key or tap a bubble, speak, and cleaned-up text 
 - `mac/`: menu bar app. `mac/build.sh --run`.
 - `android/`: bubble app. Open in Android Studio, or `./gradlew assembleDebug`.
 - `scripts/voice-test.sh`: send a recording, print text and timings.
+- `scripts/maatu`: command-line access to history, dictionary, snippets, modes, meetings and file transcription.
+
+## What it does
+
+- **Dictation anywhere** on Mac (hold a key, or double-tap for hands-free) and Android (floating bubble), with filler removal, self-correction, spoken "new line" and "new paragraph", and numbered lists.
+- **Modes**: your own cleanup instructions, optionally tied to apps and sites, with a language and model each. Mail, Note and To English are included.
+- **Automatic tone** by the kind of app: casual for messaging, formal for mail, code style for editors and terminals.
+- **Command Mode**: select text and speak an edit.
+- **Dictionary, snippets, history, stats and notes**, shared across devices through the gateway. The dictionary can learn spellings from corrections you type.
+- **Meetings** on Mac: records you and the call, transcribes as it goes, writes a summary. Only text is kept.
+- **Private mode** on Mac: on-device speech, optional Ollama cleanup, automatic when offline.
+- **Your models**: Workers AI by default; Groq or ElevenLabs for speech and Groq or OpenAI for cleanup with your own keys.
+- **For agents**: an OpenAI-compatible transcription route and an MCP endpoint at `/mcp`.
+
+Optional keys are Worker secrets: `npx wrangler secret put GROQ_API_KEY` (also `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`). Then choose providers and the model in the Mac app under Library › Gateway.
 
 ## Status
 

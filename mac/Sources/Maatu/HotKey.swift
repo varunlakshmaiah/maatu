@@ -34,9 +34,19 @@ final class HotKeyMonitor {
     private var monitors: [Any] = []
     private var held: HotKey?
     var onDown: (HotKey, _ shift: Bool) -> Void = { _, _ in }
-    var onUp: () -> Void = {}
+    /// `control` is whether Control was down at release (send after pasting).
+    var onUp: (_ control: Bool) -> Void = { _ in }
+    var onEscape: () -> Void = {}
 
     func start() {
+        // Esc cancels a recording from any app.
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 { Task { @MainActor in self?.onEscape() } }
+        }) { monitors.append(monitor) }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 { self?.onEscape() }
+            return event
+        }) { monitors.append(monitor) }
         // Global for other apps, local for our own windows.
         if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: { [weak self] event in
             Task { @MainActor in self?.handle(event) }
@@ -51,7 +61,7 @@ final class HotKeyMonitor {
         if let key = held {
             if Int(event.keyCode) == key.rawValue, !key.isDown(in: event) {
                 held = nil
-                onUp()
+                onUp(event.modifierFlags.contains(.control))
             }
             return
         }

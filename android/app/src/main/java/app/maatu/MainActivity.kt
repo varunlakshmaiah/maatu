@@ -10,10 +10,15 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 
@@ -67,7 +72,49 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         }
         column.addView(TextView(this).apply {
-            text = "\nThen focus any text field: tap the bubble to start, tap again to stop. Long-press it to change language.\nAfter a restart, open Maatu once to re-enable the microphone."
+            text = "\nThen focus any text field: tap the bubble to start, tap again to stop. Long-press it to change language, or to cancel while recording. Drag it to move. Select text first to speak an edit for it.\nAfter a restart, open Maatu once to re-enable the microphone.\n"
+        })
+        column.addView(EditText(this).apply { hint = "Try it here" })
+
+        column.addView(TextView(this).apply { text = "\nCleanup" })
+        column.addView(choice(listOf("full", "light", "off"), Prefs.cleanup(this)) { Prefs.setCleanup(this, it) })
+        column.addView(TextView(this).apply { text = "Bubble size" })
+        column.addView(choice(listOf("44", "56", "72"), Prefs.bubbleSize(this).toString()) { Prefs.setBubbleSize(this, it.toInt()) })
+        column.addView(CheckBox(this).apply {
+            text = "Save text history on the gateway"
+            isChecked = Prefs.historyOn(this@MainActivity)
+            setOnCheckedChangeListener { _, checked -> Prefs.setHistoryOn(this@MainActivity, checked) }
+        })
+        val hidden = EditText(this).apply {
+            hint = "Hide the bubble in these apps (package names, comma-separated)"
+            setText(Prefs.hiddenApps(this@MainActivity))
+        }
+        column.addView(hidden)
+        column.addView(Button(this).apply {
+            text = "Save hidden apps"
+            isAllCaps = false
+            setOnClickListener {
+                Prefs.setHiddenApps(this@MainActivity, hidden.text.toString())
+                Toast.makeText(this@MainActivity, "Saved", Toast.LENGTH_SHORT).show()
+            }
+        })
+        column.addView(Button(this).apply {
+            text = "Hide the bubble for 1 hour"
+            isAllCaps = false
+            setOnClickListener {
+                Prefs.setSnoozedUntil(this@MainActivity, System.currentTimeMillis() + 3_600_000)
+                Toast.makeText(this@MainActivity, "Hidden for 1 hour. Tap again in an hour, or press Show to bring it back.", Toast.LENGTH_LONG).show()
+            }
+        })
+        column.addView(Button(this).apply {
+            text = "Show the bubble again"
+            isAllCaps = false
+            setOnClickListener { Prefs.setSnoozedUntil(this@MainActivity, 0) }
+        })
+        column.addView(Button(this).apply {
+            text = "History"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, HistoryActivity::class.java)) }
         })
         setContentView(ScrollView(this).apply {
             // Android 15+ draws edge to edge; without this the first field sits under the status bar.
@@ -95,6 +142,15 @@ class MainActivity : Activity() {
         }
         steps += button to done
         parent.addView(button)
+    }
+
+    private fun choice(options: List<String>, current: String, onPick: (String) -> Unit) = Spinner(this).apply {
+        adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
+        setSelection(options.indexOf(current).coerceAtLeast(0))
+        onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = onPick(options[position])
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
     }
 
     private fun hasMicrophone() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

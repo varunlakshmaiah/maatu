@@ -21,15 +21,18 @@ enum Inserter {
         })
     }
 
-    private static func press(_ key: CGKeyCode) {
+    private static func press(_ key: CGKeyCode, flags: CGEventFlags = .maskCommand) {
         let source = CGEventSource(stateID: .hidSystemState)
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             // Explicit flags: the user may still be holding the dictation modifier.
-            event?.flags = .maskCommand
+            event?.flags = flags
             event?.post(tap: .cghidEventTap)
         }
     }
+
+    /// Return, to send the message that was just pasted.
+    static func pressReturn() { press(36, flags: []) }
 
     static func paste(_ text: String) async {
         let saved = snapshot()
@@ -39,6 +42,7 @@ enum Inserter {
         // The target app reads the clipboard asynchronously; restoring sooner pastes the old contents.
         try? await Task.sleep(for: .milliseconds(400))
         restore(saved)
+        Context.ignoreClipboardChange()
     }
 
     /// The current selection in the focused app, via Cmd+C. Nil when nothing is selected.
@@ -52,6 +56,7 @@ enum Inserter {
         }
         let selection = pasteboard.changeCount == before ? nil : pasteboard.string(forType: .string)
         restore(saved)
+        Context.ignoreClipboardChange()
         return selection?.isEmpty == false ? selection : nil
     }
 }

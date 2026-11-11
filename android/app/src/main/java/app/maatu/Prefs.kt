@@ -24,6 +24,28 @@ object Prefs {
     fun language(context: Context): String = prefs(context).getString("language", "auto") ?: "auto"
     fun setLanguage(context: Context, value: String) = prefs(context).edit().putString("language", value).apply()
 
+    fun cleanup(context: Context): String = prefs(context).getString("cleanup", "full") ?: "full"
+    fun setCleanup(context: Context, value: String) = prefs(context).edit().putString("cleanup", value).apply()
+
+    fun historyOn(context: Context): Boolean = prefs(context).getBoolean("history", true)
+    fun setHistoryOn(context: Context, value: Boolean) = prefs(context).edit().putBoolean("history", value).apply()
+
+    /** Bubble diameter in dp. */
+    fun bubbleSize(context: Context): Int = prefs(context).getInt("bubbleSize", 56)
+    fun setBubbleSize(context: Context, value: Int) = prefs(context).edit().putInt("bubbleSize", value).apply()
+
+    /** Where the user dragged the bubble: offset from the right edge and from the vertical centre, in pixels. */
+    fun bubblePosition(context: Context): Pair<Int, Int> = prefs(context).let { it.getInt("bubbleX", -1) to it.getInt("bubbleY", 0) }
+    fun setBubblePosition(context: Context, x: Int, y: Int) = prefs(context).edit().putInt("bubbleX", x).putInt("bubbleY", y).apply()
+
+    fun snoozedUntil(context: Context): Long = prefs(context).getLong("snoozedUntil", 0)
+    fun setSnoozedUntil(context: Context, value: Long) = prefs(context).edit().putLong("snoozedUntil", value).apply()
+
+    /** Packages where the bubble stays hidden, such as payment apps. */
+    const val DEFAULT_HIDDEN_APPS = "com.google.android.apps.nbu.paisa.user, com.phonepe.app, net.one97.paytm"
+    fun hiddenApps(context: Context): String = prefs(context).getString("hiddenApps", DEFAULT_HIDDEN_APPS) ?: ""
+    fun setHiddenApps(context: Context, value: String) = prefs(context).edit().putString("hiddenApps", value).apply()
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }

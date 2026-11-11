@@ -1,7 +1,20 @@
 # Maatu — running record
 
 ## Current state
-Phases 0–5 are built in one session (2026-11-11) on branch `build-all`. **No gate has been passed**: every gate needs the user's own voice, hands or phone. Phase 6 skipped by decision, Phase 7 is future.
+Phases 0–5 plus a second round of features (2026-11-11) are built. **No gate has been passed**: every gate needs the user's own voice, hands or phone. All work is on `main` locally; the scrubbed history still has to be force-pushed by the user.
+
+Second round, built in one session after comparing Wispr Flow and Superwhisper:
+
+| Area | Built | Verified |
+|---|---|---|
+| Gateway | Modes (own instructions, language, model, apps/sites), automatic tone by app category, context fields, spoken "new line"/"new paragraph", numbered lists and spoken punctuation in the prompt, settings route, dictionary hints/import/learning, history search/reprocess/retention, stats, notes, meetings + summaries, MCP endpoint, Groq speech provider, own-key cleanup models (groq:, openai:) | 31 unit tests; live: modes, tone, layout commands, stats, MCP tool list. Groq and own-key models against mocks only |
+| Mac | Double-tap hands-free, Esc cancel, retry, paste raw, auto-send, microphone picker, sounds, lower volume, launch at login, context and site detection, learning from corrections, mode picker, library (history, modes, dictionary, snippets, app tone, notes, gateway settings), meetings, file transcription, deep links | Compiles; launches; deep link sets a mode through the live gateway. Nothing else exercised |
+| Android | Command Mode on selected text, retry after failure, long-press cancel, draggable bubble, bubble size, hidden apps, snooze, context, cleanup and history settings, history screen, test field | Compiles, lint clean. Not run |
+| CLI | `scripts/maatu` | history, dict and modes commands run live |
+
+Not built: iOS keyboard (no Xcode on this Mac), Windows app (no Windows machine), on-device speech on Android, realtime transcription, a waveform recording window, per-mode shortcuts, mode example pairs, speaker identification beyond Me/Them, meeting detection and calendar reminders, share links, IDE file tagging, coding-agent plugins, Anthropic and Gemini as cleanup hosts, mouse-button shortcut, simulated keypresses, sync of app-local settings.
+
+First round (phases 0–5):
 
 | Phase | Built | Verified by Claude | Still needs the user |
 |---|---|---|---|
@@ -38,6 +51,14 @@ Phases 0–5 are built in one session (2026-11-11) on branch `build-all`. **No g
 - 2026-11-11: Audio over 25 MB is rejected with 413 (placeholder limit).
 - 2026-11-11: Worker tests run in plain vitest with a fake AI binding and a `node:sqlite` stand-in for D1 that runs the real migrations.
 - 2026-11-11: Repository scrubbed for open-sourcing: names, location, the live gateway URL and the D1 database id are replaced with placeholders in every commit. The real Worker config is `worker/wrangler.jsonc` (git-ignored, copied from `wrangler.example.jsonc`). Mac bundle id is now `app.maatu`.
+- 2026-11-11: Second round decisions. Modes replace nothing: with no mode the standard cleanup runs. A mode with instructions or translate skips the length guard and the short-phrase skip.
+- 2026-11-11: Tone is automatic by category (personal casual, work neutral, email formal, code for editors and terminals), overridable per app or site, and the defaults are gateway settings.
+- 2026-11-11: Words learned from corrections are stored as recognition hints only, never as replacements, so a wrong guess cannot rewrite later dictations.
+- 2026-11-11: Reprocess works on the stored raw text, because audio is never kept.
+- 2026-11-11: Meetings keep text only. Speakers are "Me" (microphone) and "Them" (system audio); audio is transcribed in 20 s pieces, so a word can be cut at a boundary.
+- 2026-11-11: Context (text before the cursor, selection, recent clipboard, site) is on by default on the Mac and can be turned off. Password fields are never read.
+- 2026-11-11: Provider order and cleanup model moved from deploy config to gateway settings; the deploy config values are the defaults.
+- 2026-11-11: Hands-free on the Mac is a double tap of the dictate key; a single quick tap is discarded after half a second.
 - 2026-11-11: Local secrets: `worker/.dev.vars` and `.env`, both git-ignored.
 
 ## Phase 0 voice test results

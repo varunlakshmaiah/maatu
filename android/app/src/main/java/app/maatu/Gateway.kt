@@ -10,6 +10,25 @@ import java.util.UUID
 
 /** Client for the Maatu Worker. Call off the main thread. */
 object Gateway {
+    /** GET a JSON route, such as "history?limit=50". Returns the response body. */
+    fun get(context: Context, path: String): String {
+        val endpoint = Prefs.endpoint(context)
+        val token = Prefs.token(context)
+        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException("Set the endpoint and token first")
+        val connection = URL("$endpoint/$path").openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            if (connection.responseCode >= 300) throw IOException("Gateway error ${connection.responseCode}")
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: java.net.UnknownHostException) {
+            throw IOException("Offline: the gateway is unreachable")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Returns the cleaned text. Throws IOException with a message fit to show the user. */
     fun dictate(context: Context, wav: ByteArray, fields: Map<String, String>): String {
         val endpoint = Prefs.endpoint(context)

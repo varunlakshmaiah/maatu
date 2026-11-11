@@ -15,6 +15,14 @@ enum Settings {
         "ollamaCleanup": false,
         "ollamaModel": "qwen3.5:4b",
         "localModel": "openai_whisper-large-v3-v20240930_turbo_632MB",
+        "micUID": "", // empty = system default
+        "sounds": true,
+        "lowerVolume": false,
+        "autoSend": false,
+        "useContext": true,
+        "detectSite": true,
+        "learnCorrections": true,
+        "modeId": "", // empty = let the gateway pick by app and site
     ]
 
     static func register() { UserDefaults.standard.register(defaults: defaults) }
@@ -32,7 +40,10 @@ enum Settings {
             var query = tokenQuery
             query[kSecReturnData as String] = true
             var item: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return "" }
+            let status = SecItemCopyMatching(query as CFDictionary, &item)
+            // A denied or changed-signature read looks like "no token" to the user, so leave a trace of the real reason.
+            if status != errSecSuccess, status != errSecItemNotFound { NSLog("Maatu: keychain read failed (%d)", status) }
+            guard status == errSecSuccess, let data = item as? Data else { return "" }
             return String(decoding: data, as: UTF8.self)
         }
         set {
@@ -46,7 +57,7 @@ enum Settings {
 }
 
 enum MaatuError: LocalizedError {
-    case notConfigured, offline, noMicrophone, noAccessibility, nothingSelected
+    case notConfigured, offline, noMicrophone, noAccessibility, nothingSelected, nothingToRetry
     case gateway(Int, String)
     case local(String)
 
@@ -57,6 +68,7 @@ enum MaatuError: LocalizedError {
         case .noMicrophone: "Microphone access is off. Allow Maatu in System Settings › Privacy › Microphone"
         case .noAccessibility: "Accessibility access is off. Allow Maatu in System Settings › Privacy › Accessibility"
         case .nothingSelected: "Command Mode needs selected text"
+        case .nothingToRetry: "Nothing to retry"
         case .gateway(let status, let message): "Gateway error \(status): \(message)"
         case .local(let message): message
         }

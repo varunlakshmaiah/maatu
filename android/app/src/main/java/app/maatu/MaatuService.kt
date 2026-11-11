@@ -2,6 +2,7 @@ package app.maatu
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
@@ -12,37 +13,51 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.concurrent.thread
+import kotlin.math.abs
 
-/** Shows the bubble when a text field has focus, records on tap, and types the result into the field. */
+/**
+ * Shows the bubble when a text field has focus, records on tap, and types the result into the field.
+ * Tap: start, then stop. Long press: change language (idle), cancel (recording), dismiss (after a failure). Drag: move.
+ * With text selected in the field, the recording is a Command Mode edit of that selection.
+ */
 class MaatuService : AccessibilityService() {
-    private enum class State { IDLE, RECORDING, WORKING }
+    private enum class State { IDLE, RECORDING, WORKING, FAILED }
 
     private val main = Handler(Looper.getMainLooper())
     private val recorder = Recorder()
     private var bubble: TextView? = null
+    private var params: WindowManager.LayoutParams? = null
     private var state = State.IDLE
     private var startedAt = 0L
     private var targetApp: String? = null
+    private var selectedText: String? = null
+    private var contextBefore: String? = null
+    // Kept in memory only, so a failed upload can be retried without speaking again.
+    private var lastRequest: Pair<ByteArray, Map<String, String>>? = null
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onServiceConnected() {
         MicService.start(this)
-        val size = (56 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val size = (Prefs.bubbleSize(this) * density).toInt()
         val view = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             textSize = 13f
             visibility = View.GONE
-            setOnClickListener { onTap() }
-            setOnLongClickListener { cycleLanguage(); true }
         }
-        val params = WindowManager.LayoutParams(
+        val (savedX, savedY) = Prefs.bubblePosition(this)
+        val layout = WindowManager.LayoutParams(
             size, size,
             // An accessibility overlay needs no extra permission and stays above the keyboard.
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -51,19 +66,77 @@ class MaatuService : AccessibilityService() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            x = (12 * resources.displayMetrics.density).toInt()
+            x = if (savedX >= 0) savedX else (12 * density).toInt()
+            y = savedY
         }
-        getSystemService(WindowManager::class.java).addView(view, params)
+        view.setOnTouchListener(BubbleTouch(layout))
+        getSystemService(WindowManager::class.java).addView(view, layout)
         bubble = view
+        params = layout
         render()
     }
 
+    /** One listener for tap, long press and drag, because a drag must not also count as a tap. */
+    private inner class BubbleTouch(private val layout: WindowManager.LayoutParams) : View.OnTouchListener {
+        private val slop = ViewConfiguration.get(this@MaatuService).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var startX = 0
+        private var startY = 0
+        private var dragging = false
+        private var longPressed = false
+        private val longPress = Runnable {
+            longPressed = true
+            bubble?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onLongPress()
+        }
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = layout.x; startY = layout.y
+                    dragging = false; longPressed = false
+                    main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!dragging && !longPressed && (abs(dx) > slop || abs(dy) > slop)) {
+                        dragging = true
+                        main.removeCallbacks(longPress)
+                    }
+                    if (dragging) {
+                        // Gravity is END, so x grows leftwards.
+                        layout.x = (startX - dx.toInt()).coerceAtLeast(0)
+                        layout.y = startY + dy.toInt()
+                        getSystemService(WindowManager::class.java).updateViewLayout(view, layout)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    main.removeCallbacks(longPress)
+                    if (dragging) Prefs.setBubblePosition(this@MaatuService, layout.x, layout.y)
+                    else if (!longPressed && event.actionMasked == MotionEvent.ACTION_UP) onTap()
+                }
+            }
+            return true
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.packageName == packageName) return
-        val field = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+        val field = focusedField()
         if (field != null) targetApp = field.packageName?.toString()
+        val hidden = System.currentTimeMillis() < Prefs.snoozedUntil(this) ||
+            Prefs.hiddenApps(this).split(",").any { it.trim().isNotEmpty() && it.trim() == targetApp }
         // Stay visible mid-dictation even if focus moves, so the recording can always be stopped.
-        bubble?.visibility = if (field != null || state != State.IDLE) View.VISIBLE else View.GONE
+        bubble?.visibility = if (state != State.IDLE || (field != null && !hidden)) View.VISIBLE else View.GONE
+        // Size can change in settings while the service runs.
+        val size = (Prefs.bubbleSize(this) * resources.displayMetrics.density).toInt()
+        params?.takeIf { it.width != size }?.let {
+            it.width = size; it.height = size
+            getSystemService(WindowManager::class.java).updateViewLayout(bubble, it)
+        }
+        if (state == State.IDLE) render()
     }
 
     override fun onInterrupt() {}
@@ -74,10 +147,37 @@ class MaatuService : AccessibilityService() {
         super.onDestroy()
     }
 
+    private fun focusedField() = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+
+    private fun selectionOf(field: AccessibilityNodeInfo?): String? {
+        if (field == null || field.isPassword || field.isShowingHintText) return null
+        val text = field.text?.toString() ?: return null
+        val start = field.textSelectionStart
+        val end = field.textSelectionEnd
+        return if (start in 0 until end && end <= text.length) text.substring(start, end) else null
+    }
+
     private fun onTap() {
         when (state) {
             State.IDLE -> startRecording()
             State.RECORDING -> finishRecording()
+            State.FAILED -> lastRequest?.let { (wav, fields) -> send(wav, fields) } ?: setState(State.IDLE)
+            State.WORKING -> {}
+        }
+    }
+
+    private fun onLongPress() {
+        when (state) {
+            State.IDLE -> cycleLanguage()
+            State.RECORDING -> {
+                recorder.stop()
+                setState(State.IDLE)
+                toast("Cancelled")
+            }
+            State.FAILED -> {
+                lastRequest = null
+                setState(State.IDLE)
+            }
             State.WORKING -> {}
         }
     }
@@ -86,9 +186,17 @@ class MaatuService : AccessibilityService() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return toast("Open Maatu and allow the microphone")
         }
+        val field = focusedField()
+        selectedText = selectionOf(field)
+        // Text before the cursor helps cleanup match names and tone. Password fields are never read.
+        contextBefore = field?.takeIf { !it.isPassword && !it.isShowingHintText }?.let { node ->
+            val text = node.text?.toString() ?: return@let null
+            text.take(node.textSelectionStart.takeIf { it in 0..text.length } ?: text.length).takeLast(1500)
+        }
         try {
             recorder.start()
             startedAt = System.currentTimeMillis()
+            bubble?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             setState(State.RECORDING)
         } catch (e: Exception) {
             toast("${e.message}. Open Maatu once to re-enable the microphone.")
@@ -97,21 +205,47 @@ class MaatuService : AccessibilityService() {
 
     private fun finishRecording() {
         val wav = recorder.stop()
+        val audioMs = System.currentTimeMillis() - startedAt
+        bubble?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         // A double tap, not speech.
-        if (System.currentTimeMillis() - startedAt < 300) return setState(State.IDLE)
+        if (audioMs < 300) return setState(State.IDLE)
+        val fields = mutableMapOf(
+            "language" to Prefs.language(this),
+            "cleanup" to Prefs.cleanup(this),
+            "history" to if (Prefs.historyOn(this)) "on" else "off",
+            "device" to "android",
+            "app" to (targetApp ?: ""),
+            "audio_ms" to audioMs.toString(),
+        )
+        selectedText?.let {
+            fields["mode"] = "command"
+            fields["selected_text"] = it
+        }
+        contextBefore?.takeIf { it.isNotBlank() }?.let { fields["context_field"] = it }
+        send(wav, fields)
+    }
+
+    private fun send(wav: ByteArray, fields: Map<String, String>) {
         setState(State.WORKING)
-        val fields = mapOf("language" to Prefs.language(this), "device" to "android", "app" to (targetApp ?: ""))
+        lastRequest = wav to fields
         thread {
             val result = runCatching { Gateway.dictate(this, wav, fields) }
             main.post {
-                setState(State.IDLE)
-                result.onSuccess { if (it.isNotEmpty()) insert(it) }.onFailure { toast(it.message ?: "Dictation failed") }
+                result.onSuccess {
+                    lastRequest = null
+                    setState(State.IDLE)
+                    if (it.isNotEmpty()) insert(it)
+                }.onFailure {
+                    // Keep the audio: tapping the bubble sends it again.
+                    setState(State.FAILED)
+                    toast("${it.message ?: "Dictation failed"}. Tap the bubble to retry, hold it to discard.")
+                }
             }
         }
     }
 
     private fun insert(text: String) {
-        val field = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+        val field = focusedField()
         // Password fields report dots instead of their text, so rewriting the text would destroy it.
         if (field != null && !field.isPassword) {
             val current = if (field.isShowingHintText) "" else field.text?.toString() ?: ""
@@ -135,7 +269,6 @@ class MaatuService : AccessibilityService() {
     }
 
     private fun cycleLanguage() {
-        if (state != State.IDLE) return
         val next = Prefs.LANGUAGES[(Prefs.LANGUAGES.indexOf(Prefs.language(this)) + 1) % Prefs.LANGUAGES.size]
         Prefs.setLanguage(this, next)
         render()
@@ -149,10 +282,14 @@ class MaatuService : AccessibilityService() {
     private fun render() {
         val view = bubble ?: return
         val language = Prefs.language(this)
+        val editing = state == State.IDLE && selectionOf(focusedField()) != null
         val (label, color, description) = when (state) {
-            State.IDLE -> Triple(language.uppercase().take(3), 0xFF3F51B5.toInt(), "Start dictation, language $language. Long press to change language.")
-            State.RECORDING -> Triple("■", 0xFFD32F2F.toInt(), "Stop dictation")
+            State.IDLE ->
+                if (editing) Triple("✎", 0xFF00796B.toInt(), "Speak an edit for the selected text")
+                else Triple(language.uppercase().take(3), 0xFF3F51B5.toInt(), "Start dictation, language $language. Long press to change language. Drag to move.")
+            State.RECORDING -> Triple("■", 0xFFD32F2F.toInt(), "Stop dictation. Long press to cancel.")
             State.WORKING -> Triple("…", 0xFF616161.toInt(), "Transcribing")
+            State.FAILED -> Triple("↻", 0xFFEF6C00.toInt(), "Dictation failed. Tap to retry, long press to discard.")
         }
         view.text = label
         view.contentDescription = description

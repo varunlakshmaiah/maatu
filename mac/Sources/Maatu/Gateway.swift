@@ -42,9 +42,16 @@ struct Gateway {
         return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
     }
 
+    /// JSON routes that answer with a single object: settings, stats, one meeting, summarize.
+    func object(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> [String: Any] {
+        let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let data = try await send(method, path, body: payload, contentType: "application/json")
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
     private func send(_ method: String, _ path: String, body: Data?, contentType: String) async throws -> Data {
         guard let url = URL(string: path, relativeTo: baseURL.appendingPathComponent("")) else { throw MaatuError.notConfigured }
-        var request = URLRequest(url: url, timeoutInterval: 40)
+        var request = URLRequest(url: url, timeoutInterval: 90)
         request.httpMethod = method
         request.httpBody = body
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

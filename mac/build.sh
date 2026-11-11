@@ -25,11 +25,17 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Maatu</string>
   <key>CFBundleExecutable</key><string>Maatu</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.5.0</string>
+  <key>CFBundleShortVersionString</key><string>0.6.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Maatu records your voice while you hold the dictation key.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Maatu asks your browser which site is open, to pick the right mode and tone.</string>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>app.maatu</string>
+    <key>CFBundleURLSchemes</key><array><string>maatu</string></array>
+  </dict></array>
 </dict>
 </plist>
 PLIST
