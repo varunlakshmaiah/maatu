@@ -55,7 +55,7 @@ const url = deployed.match(/https:\/\/[^\s]+\.workers\.dev/)?.[0];
 let token = null;
 const secrets = JSON.parse(wrangler(["secret", "list", "--format", "json"], { capture: true }) || "[]");
 if (secrets.some((secret) => secret.name === "AUTH_TOKEN") && !process.argv.includes("--new-token")) {
-  say("Keeping the token you already have (run with --new-token to replace it)");
+  say("Keeping the token you already have (run with --new-token to replace it; keys saved from the apps must then be saved again)");
 } else {
   say("Setting a new token");
   token = randomBytes(32).toString("hex");

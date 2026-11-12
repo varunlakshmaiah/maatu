@@ -46,6 +46,29 @@ export const SECRET_NAMES = ["ELEVENLABS_API_KEY", "GROQ_API_KEY", "OPENAI_API_K
 // Plain values that providers read from env, also settable from the app.
 const ENV_SETTINGS = ["OPENAI_STT_URL", "OPENAI_STT_MODEL"] as const;
 
+// Saved keys are sealed with AES-GCM under a key derived from AUTH_TOKEN, so a database export or the D1 console
+// never shows them. A new token can't open keys sealed with the old one: they read as unset until saved again.
+const SEALED = "enc:v1:";
+const sealKey = async (env: Env) =>
+  crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`maatu-keys:${env.AUTH_TOKEN}`)), "AES-GCM", false, ["encrypt", "decrypt"]);
+
+async function seal(env: Env, value: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await sealKey(env), new TextEncoder().encode(value)));
+  return SEALED + btoa(String.fromCharCode(...iv, ...data));
+}
+
+/** The key, or "" when it was sealed under another token. Keys saved before sealing existed are read as they are. */
+async function unseal(env: Env, stored: string): Promise<string> {
+  if (!stored.startsWith(SEALED)) return stored;
+  try {
+    const bytes = Uint8Array.from(atob(stored.slice(SEALED.length)), (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, await sealKey(env), bytes.slice(12)));
+  } catch {
+    return "";
+  }
+}
+
 /// The Worker's env with the keys and provider values saved from the app laid over it.
 export function withKeys(env: Env, settings: Settings): Env {
   const saved = Object.fromEntries([...SECRET_NAMES, ...ENV_SETTINGS].filter((name) => settings[name]).map((name) => [name, settings[name]]));
@@ -84,6 +107,7 @@ export async function loadContext(env: Env, app: string | null, site: string | n
       env.DB.prepare("SELECT key, value FROM settings"),
     ]);
     for (const row of stored.results as { key: string; value: string }[]) settings[row.key] = row.value;
+    for (const name of SECRET_NAMES) if (settings[name]) settings[name] = await unseal(env, settings[name]);
     return {
       terms: terms.results as unknown as Term[],
       snippets: snippets.results as unknown as Snippet[],
@@ -337,10 +361,13 @@ async function settingsRoute(request: Request, env: Env): Promise<Response> {
       if (!(key in SETTING_RULES) || typeof value !== "string" || !SETTING_RULES[key](value.trim())) return fail(400, `invalid value for "${key}"`);
     }
     // An empty value removes the setting, so a removed key falls back to the Worker secret, if any.
-    await env.DB.batch(entries.map(([key, value]) => (value as string).trim() === ""
-      ? env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(key)
-      : env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(key, (value as string).trim()),
-    ));
+    const secret = (key: string) => (SECRET_NAMES as readonly string[]).includes(key);
+    await env.DB.batch(await Promise.all(entries.map(async ([key, value]) => {
+      const trimmed = (value as string).trim();
+      return trimmed === ""
+        ? env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(key)
+        : env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(key, secret(key) ? await seal(env, trimmed) : trimmed);
+    })));
   } else if (request.method !== "GET") {
     return fail(405, "method not allowed");
   }

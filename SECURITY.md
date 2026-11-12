@@ -15,5 +15,5 @@ Report security problems privately through GitHub: **Security › Report a vulne
 
 ## Known limits
 
-- **Provider keys saved from the apps are stored unencrypted** in your gateway's D1 database (the `settings` table). They are never returned by the API, but anyone with access to your Cloudflare account can read them. Keys set with `npx wrangler secret put` are encrypted by Cloudflare and cannot be read back; use that if this matters to you.
+- **Provider keys saved from the apps** are encrypted (AES-GCM) in your gateway's D1 database with a key derived from your gateway token, so a database export or the D1 console doesn't show them, and the API never returns them. Someone who controls your Cloudflare account can still deploy code that reads them. Changing the token makes saved keys unreadable, so you have to save them again. Keys set with `npx wrangler secret put` are encrypted by Cloudflare and can't be read back.
 - The Mac app on GitHub Releases is not notarised, and Android builds may be debug-signed until a release key is set up.

@@ -38,11 +38,11 @@ function post(path: string, fields: Record<string, string | Blob>, token: string
   });
 }
 
-const api = (method: string, path: string, body?: unknown) =>
+const api = (method: string, path: string, body?: unknown, token = "secret") =>
   new Request(`https://maatu.test${path}`, {
     method,
     body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { Authorization: "Bearer secret" },
+    headers: { Authorization: `Bearer ${token}` },
   });
 
 const audio = () => new File([new Uint8Array([1, 2, 3])], "a.wav");
@@ -332,10 +332,18 @@ describe("modes, styles, context and settings", () => {
     const saved = await (await call(api("PUT", "/settings", { GROQ_API_KEY: "from-app", providers_en: "groq" }))).json();
     expect(JSON.stringify(saved)).not.toContain("from-app");
     expect(saved).toMatchObject({ keys: { groq: true }, saved_keys: ["GROQ_API_KEY"] });
+    // Encrypted at rest: the database never holds the key itself.
+    const stored = (await (env as any).DB.prepare("SELECT value FROM settings WHERE key = 'GROQ_API_KEY'").all()).results[0].value;
+    expect(stored).toMatch(/^enc:v1:/);
+    expect(stored).not.toContain("from-app");
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "hi", language: "english" }));
     vi.stubGlobal("fetch", fetchMock);
     await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }));
     expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer from-app");
+    // A new token can't read keys sealed with the old one: they read as unset, to be saved again.
+    (env as any).AUTH_TOKEN = "rotated";
+    expect(await (await call(api("GET", "/settings", undefined, "rotated"))).json()).toMatchObject({ keys: { groq: true }, saved_keys: [] });
+    (env as any).AUTH_TOKEN = "secret";
     // Removing it in the app falls back to the Worker secret.
     expect(await (await call(api("PUT", "/settings", { GROQ_API_KEY: "" }))).json()).toMatchObject({ keys: { groq: true }, saved_keys: [] });
   });
