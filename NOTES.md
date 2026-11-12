@@ -91,3 +91,4 @@ Scribe needed: —
 
 ## Next step
 The user runs the Phase 0 voice test with their own recordings, then walks the gates in order (see README "Testing each phase"), tagging `phase-N` as each passes.
+- 2026-11-12: Mac: the separate Settings window is gone. One Maatu window holds everything; its sidebar ends with a Settings group (General, Dictation, Language, Sound, Privacy, On this Mac, Gateway). Each control lives in one place: gateway address and token on Gateway, history on/off and retention on Privacy.

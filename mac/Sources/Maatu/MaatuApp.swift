@@ -12,8 +12,6 @@ struct MaatuApp: App {
             OpenerView { open in StatusIcon(phase: dictation.phase, held: dictation.held != nil, open: open) }
         }
         .menuBarExtraStyle(.window)
-        Window("Maatu Settings", id: "settings") { SettingsView() }
-            .windowResizability(.contentSize)
         Window("Maatu", id: "library") { LibraryView() }
             .defaultSize(width: 980, height: 640)
         Window("Welcome to Maatu", id: "welcome") { OpenerView { _ in WelcomeView { NSApp.keyWindow?.close() } } }

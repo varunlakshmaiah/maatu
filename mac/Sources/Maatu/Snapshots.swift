@@ -21,7 +21,6 @@ enum Snapshots {
             ("indicator-held", AnyView(Pill(state: .held("Offline: the gateway is unreachable"))), CGSize(width: 520, height: 100)),
             ("panel", AnyView(MenuPanel(open: { _ in })), CGSize(width: 340, height: 620)),
             ("welcome", AnyView(WelcomeView {}), CGSize(width: 560, height: 640)),
-            ("settings", AnyView(SettingsView()), CGSize(width: 560, height: 560)),
         ] + Library.Section.allCases.map { section in
             ("library-\(section.rawValue)", AnyView(SectionPreview(section: section)), CGSize(width: 980, height: 640))
         }
@@ -46,7 +45,7 @@ enum Snapshots {
     }
 }
 
-/// The Library window opened on one section.
+/// The Maatu window opened on one section.
 private struct SectionPreview: View {
     let section: Library.Section
     var body: some View {

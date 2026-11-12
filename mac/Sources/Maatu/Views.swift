@@ -21,13 +21,13 @@ struct LanguagePicker: View {
     }
 }
 
-/// Where the Library window is, and the modes the menus offer. Shared so the menu bar can open a section directly.
+/// Where the Maatu window is, and the modes the menus offer. Shared so the menu bar can open a section directly.
 @MainActor
 final class Library: ObservableObject {
     static let shared = Library()
 
     enum Section: String, CaseIterable, Identifiable {
-        case history, notes, meetings, files, modes, dictionary, snippets, tone, gateway
+        case history, notes, meetings, files, modes, dictionary, snippets, tone, general, dictation, language, sound, privacy, onDevice, gateway
         var id: String { rawValue }
 
         var title: String {
@@ -40,6 +40,12 @@ final class Library: ObservableObject {
             case .dictionary: "Dictionary"
             case .snippets: "Snippets"
             case .tone: "App tone"
+            case .general: "General"
+            case .dictation: "Dictation"
+            case .language: "Language"
+            case .sound: "Sound"
+            case .privacy: "Privacy"
+            case .onDevice: "On this Mac"
             case .gateway: "Gateway"
             }
         }
@@ -54,6 +60,12 @@ final class Library: ObservableObject {
             case .dictionary: "character.book.closed"
             case .snippets: "text.insert"
             case .tone: "textformat"
+            case .general: "gearshape"
+            case .dictation: "keyboard"
+            case .language: "globe"
+            case .sound: "mic"
+            case .privacy: "lock"
+            case .onDevice: "laptopcomputer"
             case .gateway: "server.rack"
             }
         }

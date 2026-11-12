@@ -138,10 +138,10 @@ struct MenuPanel: View {
 
     private var footer: some View {
         VStack(spacing: 0) {
-            PanelAction(title: "Library", symbol: "books.vertical", shortcut: "History, modes, dictionary") { open("library") }
+            PanelAction(title: "Open Maatu", symbol: "macwindow", shortcut: "History, words, settings") { library.section = .history; open("library") }
             PanelAction(title: "Meetings", symbol: "person.2", shortcut: nil) { library.section = .meetings; open("library") }
             PanelAction(title: "Transcribe a file…", symbol: "waveform.badge.magnifyingglass", shortcut: nil) { library.section = .files; open("library") }
-            PanelAction(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") { open("settings") }
+            PanelAction(title: "Settings…", symbol: "gearshape", shortcut: nil) { library.section = .general; open("library") }
             PanelAction(title: "Quit Maatu", symbol: "power", shortcut: "⌘Q") { NSApp.terminate(nil) }
         }
     }

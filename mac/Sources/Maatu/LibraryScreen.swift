@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The one main window: what you have said on the left, how Maatu writes below it, the gateway last.
+/// The one Maatu window: what you have said, how Maatu writes, and every setting, in one sidebar.
 struct LibraryView: View {
     @ObservedObject private var library = Library.shared
 
@@ -15,7 +15,9 @@ struct LibraryView: View {
                 Section("How Maatu writes") {
                     ForEach([Library.Section.modes, .dictionary, .snippets, .tone]) { row($0) }
                 }
-                Section("Setup") { row(.gateway) }
+                Section("Settings") {
+                    ForEach([Library.Section.general, .dictation, .language, .sound, .privacy, .onDevice, .gateway]) { row($0) }
+                }
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             .scrollContentBackground(.hidden)
@@ -41,6 +43,7 @@ struct LibraryView: View {
                                 footnote: "Pick phrases you would not say by accident: every time one is spoken, it is replaced.")
                 case .tone: ToneScreen()
                 case .gateway: GatewayScreen()
+                case .general, .dictation, .language, .sound, .privacy, .onDevice: SettingsPage(section: library.section ?? .general)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -960,13 +963,14 @@ private struct GatewayScreen: View {
     @StateObject private var state = GatewayState()
 
     var body: some View {
-        Group {
+        PaperForm {
+            GatewayConnection(connected: load)
             if state.loaded {
-                form
-            } else if let error = state.error {
-                EmptyState(symbol: "server.rack", title: "Can't reach your gateway", message: error)
+                remote
+            } else if state.error == nil {
+                Section { ProgressView().frame(maxWidth: .infinity) }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                Section { ErrorLine(text: state.error) } footer: { Note("Connect above to choose providers and models.") }
             }
         }
         .navigationTitle("Gateway")
@@ -975,39 +979,34 @@ private struct GatewayScreen: View {
                 if let saved = state.saved { Label(saved, systemImage: "checkmark").labelStyle(.titleAndIcon).foregroundStyle(Ink.secondary) }
             }
         }
-        .task {
-            attempt($state.error) { gateway in
-                let object = try await gateway.object("GET", "settings")
-                state.keys = object["keys"] as? [String: Bool] ?? [:]
-                state.values = object.compactMapValues { $0 as? String }
-                state.loaded = true
-            }
+        .task { load() }
+    }
+
+    private func load() {
+        attempt($state.error) { gateway in
+            let object = try await gateway.object("GET", "settings")
+            state.keys = object["keys"] as? [String: Bool] ?? [:]
+            state.values = object.compactMapValues { $0 as? String }
+            state.loaded = true
         }
     }
 
-    private var form: some View {
-        PaperForm {
-            SpeechOrder(title: "English and auto-detect", order: list("providers_en"), keys: state.keys) { save("providers_en", $0.joined(separator: ",")) }
-            SpeechOrder(title: "Kannada and mixed", order: list("providers_kn"), keys: state.keys) { save("providers_kn", $0.joined(separator: ",")) }
-            cleanup
-            Section {
-                TextEditor(text: Binding(get: { state.values["voice_samples"] ?? "" }, set: { save("voice_samples", $0) }))
-                    .frame(minHeight: 80)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-            } header: {
-                Text("How you write")
-            } footer: {
-                Note("Paste a few messages you wrote. Cleanup copies their phrasing and punctuation habits, never their content.")
-            }
-            Section("History") {
-                Picker("Keep history", selection: Binding(get: { state.values["retention_days"] ?? "0" }, set: { save("retention_days", $0) })) {
-                    Text("Forever").tag("0"); Text("1 week").tag("7"); Text("1 month").tag("30"); Text("3 months").tag("90"); Text("1 year").tag("365")
-                }
-            }
-            anotherMac
-            if let error = state.error { Section { ErrorLine(text: error) } }
+    @ViewBuilder private var remote: some View {
+        SpeechOrder(title: "English and auto-detect", order: list("providers_en"), keys: state.keys) { save("providers_en", $0.joined(separator: ",")) }
+        SpeechOrder(title: "Kannada and mixed", order: list("providers_kn"), keys: state.keys) { save("providers_kn", $0.joined(separator: ",")) }
+        cleanup
+        Section {
+            TextEditor(text: Binding(get: { state.values["voice_samples"] ?? "" }, set: { save("voice_samples", $0) }))
+                .frame(minHeight: 80)
+                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+        } header: {
+            Text("How you write")
+        } footer: {
+            Note("Paste a few messages you wrote. Cleanup copies their phrasing and punctuation habits, never their content.")
         }
+        anotherMac
+        if let error = state.error { Section { ErrorLine(text: error) } }
     }
 
     // MARK: Cleanup

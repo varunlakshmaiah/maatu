@@ -16,7 +16,7 @@ private final class SettingsState: ObservableObject {
 
 /// Tests the gateway: reachable, and the token accepted.
 @MainActor
-private func testConnection(_ state: SettingsState) {
+private func testConnection(_ state: SettingsState, then connected: @escaping () -> Void = {}) {
     state.testing = true
     state.connection = nil
     Task {
@@ -26,6 +26,7 @@ private func testConnection(_ state: SettingsState) {
             let words = (stats["all_time"] as? [String: Any])?["words"] as? Int ?? 0
             state.connectionOK = true
             state.connection = "Connected. \(words.formatted()) words dictated so far."
+            connected()
         } catch {
             state.connectionOK = false
             state.connection = error.localizedDescription
@@ -33,68 +34,31 @@ private func testConnection(_ state: SettingsState) {
     }
 }
 
-/// Settings, in the toolbar-tab layout every Mac preferences window uses.
-private final class SettingsTab: ObservableObject {
-    @Published var tab = "General"
-}
-
-/// Settings, one section at a time. A segmented control rather than TabView: TabView's strip ignores the paper
-/// ground and drew blank in dark appearance.
-struct SettingsView: View {
-    @StateObject private var selection = SettingsTab()
-    private let tabs = ["General", "Dictation", "Language", "Sound", "Privacy", "On this Mac"]
+/// One settings section, shown in the Maatu window's sidebar beside everything else.
+struct SettingsPage: View {
+    let section: Library.Section
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Section", selection: $selection.tab) {
-                ForEach(tabs, id: \.self) { Text($0).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 4)
-            switch selection.tab {
-            case "Dictation": DictationTab()
-            case "Language": LanguageTab()
-            case "Sound": SoundTab()
-            case "Privacy": PrivacyTab()
-            case "On this Mac": OnDeviceTab()
+        Group {
+            switch section {
+            case .dictation: DictationTab()
+            case .language: LanguageTab()
+            case .sound: SoundTab()
+            case .privacy: PrivacyTab()
+            case .onDevice: OnDeviceTab()
             default: GeneralTab()
             }
         }
-        .frame(width: 580, height: 560)
-        .paper()
+        .navigationTitle(section.title)
     }
 }
 
 private struct GeneralTab: View {
-    @AppStorage("endpoint") private var endpoint = ""
-    @AppStorage("historyOn") private var historyOn = true
     @StateObject private var state = SettingsState()
 
     var body: some View {
         PaperForm {
             Section {
-                TextField("Gateway address", text: $endpoint, prompt: Text("https://maatu.example.workers.dev"))
-                SecureField("Token", text: $state.token)
-                    .onChange(of: state.token) { Settings.token = state.token; Readiness.shared.refresh() }
-                HStack {
-                    Button(state.testing ? "Testing…" : "Test connection") { testConnection(state) }.disabled(state.testing)
-                    if let connection = state.connection {
-                        Label(connection, systemImage: state.connectionOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .font(.callout)
-                            .foregroundStyle(state.connectionOK ? Ink.tint : Ink.held)
-                            .lineLimit(2)
-                    }
-                }
-            } header: {
-                Text("Gateway")
-            } footer: {
-                Note("Your own Cloudflare Worker. The token is kept in the Keychain on this Mac.")
-            }
-            Section {
-                Toggle("Keep a text history of dictations", isOn: $historyOn)
                 Toggle("Open Maatu at login", isOn: $state.launchAtLogin).onChange(of: state.launchAtLogin) {
                     do {
                         if state.launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -104,8 +68,6 @@ private struct GeneralTab: View {
                     }
                 }
                 ErrorLine(text: state.loginError)
-            } footer: {
-                Note("History holds text only, on your gateway. Audio is never kept anywhere.")
             }
             Section {
                 HStack {
@@ -313,8 +275,9 @@ private struct PrivacyTab: View {
                       ? "Private mode is on: speech becomes text here and nothing is sent."
                       : "Your Cloudflare Worker sends the audio to the speech model and keeps none of it.")
                 Route(step: "The app you were typing in", detail: "Receives the finished text.")
-                Route(step: "History", detail: historyOn ? "Keeps the text on your gateway. Delete it any time in the Library." : "Off. Nothing is kept.", last: true)
+                Route(step: "History", detail: historyOn ? "Keeps the text on your gateway. Delete it any time in History." : "Off. Nothing is kept.", last: true)
             }
+            HistorySettings()
             Section {
                 Toggle("Use the text around the cursor to spell names and continue your sentence", isOn: $useContext)
                 Toggle("Notice which website is open in your browser", isOn: $detectSite)
@@ -392,4 +355,62 @@ private struct OnDeviceTab: View {
             }
         }
     }
+}
+
+/// The address and token this Mac uses to reach the gateway. Kept on this Mac; the token in the Keychain.
+struct GatewayConnection: View {
+    @AppStorage("endpoint") private var endpoint = ""
+    @StateObject private var state = SettingsState()
+    var connected: () -> Void = {}
+
+    var body: some View {
+        Section {
+            TextField("Gateway address", text: $endpoint, prompt: Text("https://maatu.example.workers.dev"))
+            SecureField("Token", text: $state.token)
+                .onChange(of: state.token) { Settings.token = state.token; Readiness.shared.refresh() }
+            HStack {
+                Button(state.testing ? "Testing…" : "Test connection") { testConnection(state, then: connected) }.disabled(state.testing)
+                if let connection = state.connection {
+                    Label(connection, systemImage: state.connectionOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(state.connectionOK ? Ink.tint : Ink.held)
+                        .lineLimit(2)
+                }
+            }
+        } header: {
+            Text("Connection")
+        } footer: {
+            Note("Your own Cloudflare Worker. The token is kept in the Keychain on this Mac.")
+        }
+    }
+}
+
+/// History on or off, and how long the gateway keeps it.
+struct HistorySettings: View {
+    @AppStorage("historyOn") private var historyOn = true
+    @StateObject private var state = RetentionState()
+
+    var body: some View {
+        Section {
+            Toggle("Keep a text history of dictations", isOn: $historyOn)
+            Picker("Keep it for", selection: Binding(get: { state.days }, set: { days in
+                state.days = days
+                attempt($state.error) { _ = try await $0.object("PUT", "settings", body: ["retention_days": days]) }
+            })) {
+                Text("Forever").tag("0"); Text("1 week").tag("7"); Text("1 month").tag("30"); Text("3 months").tag("90"); Text("1 year").tag("365")
+            }
+            .disabled(!historyOn)
+            ErrorLine(text: state.error)
+        } header: {
+            Text("History")
+        } footer: {
+            Note("Text only, on your gateway, for every device. Audio is never kept anywhere.")
+        }
+        .task { attempt($state.error) { state.days = (try await $0.object("GET", "settings"))["retention_days"] as? String ?? "0" } }
+    }
+}
+
+private final class RetentionState: ObservableObject {
+    @Published var days = "0"
+    @Published var error: String?
 }
