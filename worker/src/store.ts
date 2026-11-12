@@ -40,6 +40,18 @@ const settingDefaults = (env: Env): Settings => ({
   client_prefs: "", // app-local preferences, synced between the user's devices
 });
 
+// Provider keys the app can save. Stored in the settings table, never sent back: GET /settings only says which are set.
+// A key saved from the app wins over the same Worker secret, so changing it in the app always takes effect.
+export const SECRET_NAMES = ["ELEVENLABS_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_STT_KEY"] as const;
+// Plain values that providers read from env, also settable from the app.
+const ENV_SETTINGS = ["OPENAI_STT_URL", "OPENAI_STT_MODEL"] as const;
+
+/// The Worker's env with the keys and provider values saved from the app laid over it.
+export function withKeys(env: Env, settings: Settings): Env {
+  const saved = Object.fromEntries([...SECRET_NAMES, ...ENV_SETTINGS].filter((name) => settings[name]).map((name) => [name, settings[name]]));
+  return { ...env, ...saved };
+}
+
 const isProviderList = (v: string) => v.split(",").every((name) => name.trim() in PROVIDERS);
 const SETTING_RULES: Record<string, (value: string) => boolean> = {
   providers_en: isProviderList,
@@ -48,6 +60,9 @@ const SETTING_RULES: Record<string, (value: string) => boolean> = {
   voice_samples: (v) => v.length <= 4000,
   client_prefs: (v) => v.length <= 8000,
   retention_days: (v) => /^\d{1,4}$/.test(v),
+  ...Object.fromEntries(SECRET_NAMES.map((name) => [name, (v: string) => v.length <= 500 && !/\s/.test(v)])),
+  OPENAI_STT_URL: (v) => v === "" || /^https:\/\/[^\s]+$/.test(v),
+  OPENAI_STT_MODEL: (v) => v.length <= 100 && !/\s/.test(v),
   style_personal: (v) => STYLES.includes(v),
   style_work: (v) => STYLES.includes(v),
   style_email: (v) => STYLES.includes(v),
@@ -321,15 +336,25 @@ async function settingsRoute(request: Request, env: Env): Promise<Response> {
     for (const [key, value] of entries) {
       if (!(key in SETTING_RULES) || typeof value !== "string" || !SETTING_RULES[key](value.trim())) return fail(400, `invalid value for "${key}"`);
     }
-    await env.DB.batch(entries.map(([key, value]) =>
-      env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(key, (value as string).trim()),
+    // An empty value removes the setting, so a removed key falls back to the Worker secret, if any.
+    await env.DB.batch(entries.map(([key, value]) => (value as string).trim() === ""
+      ? env.DB.prepare("DELETE FROM settings WHERE key = ?").bind(key)
+      : env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(key, (value as string).trim()),
     ));
   } else if (request.method !== "GET") {
     return fail(405, "method not allowed");
   }
+  const { settings } = await loadContext(env, null, null);
+  const keyed = withKeys(env, settings);
   // Which providers have their key set, so clients can say what is usable. Never the keys themselves.
-  const keys = { cloudflare: true, groq: !!env.GROQ_API_KEY, elevenlabs: !!env.ELEVENLABS_API_KEY, openai: !!env.OPENAI_API_KEY, gemini: !!env.GEMINI_API_KEY, anthropic: !!env.ANTHROPIC_API_KEY };
-  return json({ ...(await loadContext(env, null, null)).settings, keys });
+  const keys = {
+    cloudflare: true, groq: !!keyed.GROQ_API_KEY, elevenlabs: !!keyed.ELEVENLABS_API_KEY, openai: !!keyed.OPENAI_API_KEY,
+    gemini: !!keyed.GEMINI_API_KEY, anthropic: !!keyed.ANTHROPIC_API_KEY, openai_stt: !!(keyed.OPENAI_STT_KEY || (!keyed.OPENAI_STT_URL && keyed.OPENAI_API_KEY)),
+  };
+  // Which keys were saved from the app, so the app offers to remove only those.
+  const saved_keys = SECRET_NAMES.filter((name) => settings[name]);
+  for (const name of SECRET_NAMES) delete settings[name];
+  return json({ ...settings, OPENAI_STT_URL: keyed.OPENAI_STT_URL ?? "", OPENAI_STT_MODEL: keyed.OPENAI_STT_MODEL ?? "", keys, saved_keys });
 }
 
 // GET /history?limit=N&q=text, DELETE /history/:id, DELETE /history (everything), POST /history/:id/reprocess { mode_id?, cleanup? }
@@ -349,7 +374,7 @@ async function history(request: Request, env: Env, id?: string, action?: string)
     const mode = pickMode(context.modes, input?.mode_id ? String(input.mode_id) : null, null, null);
     const level = (["full", "light", "off"].includes(String(input?.cleanup)) ? input!.cleanup : "full") as CleanupLevel;
     const text = applyTerms(
-      await cleanup(env, row.raw, { level, style: resolveStyle(context, row.app, null), instructions: mode?.instructions, model: mode?.model || context.settings.cleanup_model, translate: mode?.translate === "1", examples: mode?.examples, voiceSamples: context.settings.voice_samples }),
+      await cleanup(withKeys(env, context.settings), row.raw, { level, style: resolveStyle(context, row.app, null), instructions: mode?.instructions, model: mode?.model || context.settings.cleanup_model, translate: mode?.translate === "1", examples: mode?.examples, voiceSamples: context.settings.voice_samples }),
       context.terms,
     );
     await env.DB.prepare("UPDATE history SET text = ?, words = ?, mode = ? WHERE id = ?").bind(text, countWords(text), mode?.name ?? null, id).run();
@@ -393,7 +418,7 @@ async function summarizeRoute(request: Request, env: Env): Promise<Response> {
   // Too little speech produces an invented summary.
   if (countWords(input.transcript) < 25 && !input.notes) return fail(422, "not enough was said to summarize");
   const { settings } = await loadContext(env, null, null);
-  const summary = await summarize(env, input.transcript.slice(-400_000), String(input.notes ?? ""), String(input.template || "summary"), settings.cleanup_model);
+  const summary = await summarize(withKeys(env, settings), input.transcript.slice(-400_000), String(input.notes ?? ""), String(input.template || "summary"), settings.cleanup_model);
   return json({ summary });
 }
 

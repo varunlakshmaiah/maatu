@@ -1,6 +1,7 @@
 import { cloudflare } from "./providers/cloudflare";
 import { elevenlabs } from "./providers/elevenlabs";
 import { groq } from "./providers/groq";
+import { openai } from "./providers/openai";
 
 export interface Transcript {
   text: string;
@@ -23,7 +24,7 @@ export interface Provider {
 
 // A 60-second piece of a long recording took about 20 s when measured (2026-11-11).
 const STT_TIMEOUT_MS = 60_000;
-export const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs, groq };
+export const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs, groq, openai };
 
 // `mixed` and `auto` mean "let the model detect"; anything else is forced.
 export const forcedLanguage = (language?: string) =>

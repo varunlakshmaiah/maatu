@@ -925,6 +925,7 @@ private let syncedKeys = [
 private final class GatewayState: ObservableObject {
     @Published var values: [String: String] = [:]
     @Published var keys: [String: Bool] = [:]
+    @Published var savedKeys: [String] = []
     @Published var loaded = false
     @Published var error: String?
     @Published var saved: String?
@@ -940,12 +941,26 @@ private struct Provider {
     let about: String
     let secret: String?
     var models: [String] = []
+    /// Where GET /settings reports this provider's key, when it differs from `id`.
+    var keyID: String?
+    var keyStatus: String { keyID ?? id }
 }
 
 private let speechProviders = [
     Provider(id: "cloudflare", name: "Cloudflare Whisper", about: "Free, runs on your Worker", secret: nil),
     Provider(id: "groq", name: "Groq Whisper", about: "The quickest to answer", secret: "GROQ_API_KEY"),
     Provider(id: "elevenlabs", name: "ElevenLabs Scribe", about: "Recommended for Kannada", secret: "ELEVENLABS_API_KEY"),
+    Provider(id: "openai", name: "OpenAI-compatible", about: "OpenAI, or any server with the same API", secret: "OPENAI_STT_KEY", keyID: "openai_stt"),
+]
+
+/// Every key the app can save, in the order the API keys section lists them.
+private let keyRows = [
+    ("ELEVENLABS_API_KEY", "elevenlabs", "ElevenLabs", "Speech"),
+    ("GROQ_API_KEY", "groq", "Groq", "Speech and cleanup"),
+    ("OPENAI_API_KEY", "openai", "OpenAI", "Cleanup, and OpenAI speech when no speech key is set"),
+    ("GEMINI_API_KEY", "gemini", "Gemini", "Cleanup"),
+    ("ANTHROPIC_API_KEY", "anthropic", "Claude", "Cleanup"),
+    ("OPENAI_STT_KEY", "openai_stt", "OpenAI-compatible speech", "The server set below"),
 ]
 
 // shortcut: suggested model names are typed in by hand; "Other…" covers anything newer.
@@ -986,6 +1001,7 @@ private struct GatewayScreen: View {
         attempt($state.error) { gateway in
             let object = try await gateway.object("GET", "settings")
             state.keys = object["keys"] as? [String: Bool] ?? [:]
+            state.savedKeys = object["saved_keys"] as? [String] ?? []
             state.values = object.compactMapValues { $0 as? String }
             state.loaded = true
         }
@@ -995,6 +1011,7 @@ private struct GatewayScreen: View {
         SpeechOrder(title: "English and auto-detect", order: list("providers_en"), keys: state.keys) { save("providers_en", $0.joined(separator: ",")) }
         SpeechOrder(title: "Kannada and mixed", order: list("providers_kn"), keys: state.keys) { save("providers_kn", $0.joined(separator: ",")) }
         cleanup
+        apiKeys
         Section {
             TextEditor(text: Binding(get: { state.values["voice_samples"] ?? "" }, set: { save("voice_samples", $0) }))
                 .frame(minHeight: 80)
@@ -1049,13 +1066,33 @@ private struct GatewayScreen: View {
             if state.otherModel {
                 ModelField(host: host.id) { setModel(host: host.id, name: $0); state.otherModel = false }
             }
-            if let secret = host.secret, !state.keys.isEmpty, state.keys[host.id] != true {
-                KeyNeeded(secret: secret, consequence: "Until it is set, cleanup falls back to the words as spoken.")
+            if host.secret != nil, !state.keys.isEmpty, state.keys[host.id] != true {
+                KeyNeeded(consequence: "Until it is set, cleanup falls back to the words as spoken.")
             }
         } header: {
             Text("Cleanup")
         } footer: {
             Note("Turns what you said into finished text: punctuation, fillers removed, your tone. A mode can pick its own model.")
+        }
+    }
+
+    // MARK: API keys
+
+    private var apiKeys: some View {
+        Section {
+            ForEach(keyRows, id: \.0) { name, status, title, use in
+                KeyRow(name: name, title: title, use: use, set: state.keys[status] == true, savedHere: state.savedKeys.contains(name)) {
+                    save(name, $0, now: true)
+                }
+            }
+            TextField("Speech server", text: Binding(get: { state.values["OPENAI_STT_URL"] ?? "" }, set: { save("OPENAI_STT_URL", $0) }),
+                      prompt: Text("https://api.openai.com/v1/audio/transcriptions"))
+            TextField("Speech model", text: Binding(get: { state.values["OPENAI_STT_MODEL"] ?? "" }, set: { save("OPENAI_STT_MODEL", $0) }),
+                      prompt: Text("whisper-1"))
+        } header: {
+            Text("API keys")
+        } footer: {
+            Note("Keys are saved on your gateway and used by every device; the app never shows them again. The speech server and model are for the OpenAI-compatible provider; leave them empty for OpenAI's own. A key saved here replaces one set with wrangler.")
         }
     }
 
@@ -1083,7 +1120,7 @@ private struct GatewayScreen: View {
         } header: {
             Text("Another Mac")
         } footer: {
-            Note("Keys, languages, cleanup and the other choices in Settings. The token is never included.")
+            Note("Shortcut keys, languages, cleanup and the other choices in Settings. The token and API keys are never included.")
         }
     }
 
@@ -1105,7 +1142,9 @@ private struct GatewayScreen: View {
             let changes = state.pending
             state.pending = [:]
             attempt($state.error) { gateway in
-                _ = try await gateway.object("PUT", "settings", body: changes)
+                let object = try await gateway.object("PUT", "settings", body: changes)
+                state.keys = object["keys"] as? [String: Bool] ?? state.keys
+                state.savedKeys = object["saved_keys"] as? [String] ?? state.savedKeys
                 state.saved = "Saved for every device"
             }
         }
@@ -1134,7 +1173,7 @@ private struct SpeechOrder: View {
     private func row(_ provider: Provider) -> some View {
         let position = order.firstIndex(of: provider.id)
         // An older gateway sends no key list: say nothing rather than guess.
-        let ready = provider.secret == nil || keys.isEmpty || keys[provider.id] == true
+        let ready = provider.secret == nil || keys.isEmpty || keys[provider.keyStatus] == true
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Text(position.map { "\($0 + 1)" } ?? "")
@@ -1168,8 +1207,8 @@ private struct SpeechOrder: View {
                 // At least one provider must stay on, or nothing could hear you.
                 .disabled(position != nil && order.count == 1)
             }
-            if !ready, position != nil, let secret = provider.secret {
-                KeyNeeded(secret: secret, consequence: "Skipped until it is set.").padding(.leading, 34)
+            if !ready, position != nil {
+                KeyNeeded(consequence: "Skipped until it is set.").padding(.leading, 34)
             }
         }
         .accessibilityElement(children: .contain)
@@ -1183,24 +1222,57 @@ private struct SpeechOrder: View {
     }
 }
 
-/// A provider that needs a Worker secret it does not have, and the one command that sets it.
+/// A provider that is on but has no key yet.
 private struct KeyNeeded: View {
-    let secret: String
     let consequence: String
-    @StateObject private var copied = HoverState()
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "key").foregroundStyle(Ink.secondary).accessibilityHidden(true)
-            Text("Needs \(secret) on your gateway. \(consequence)").font(.caption).foregroundStyle(Ink.secondary)
-            Spacer(minLength: 8)
-            Button(copied.inside ? "Copied" : "Copy command") {
-                copyToClipboard("npx wrangler secret put \(secret)")
-                copied.inside = true
+        Label("Needs a key: add it under API keys. \(consequence)", systemImage: "key")
+            .font(.caption)
+            .foregroundStyle(Ink.secondary)
+    }
+}
+
+/// One provider key: whether it is set, a field to paste a new one, and Remove for a key saved from the app.
+private struct KeyRow: View {
+    let name: String
+    let title: String
+    let use: String
+    let set: Bool
+    let savedHere: Bool
+    let save: (String) -> Void
+    @StateObject private var text = TextState()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Ink.text)
+                    Text(use).font(.caption).foregroundStyle(Ink.secondary)
+                }
+                Spacer()
+                Label(set ? (savedHere ? "Set" : "Set on the Worker") : "Not set", systemImage: set ? "checkmark.circle.fill" : "circle")
+                    .font(.callout)
+                    .foregroundStyle(set ? Ink.tint : Ink.secondary)
+            }
+            HStack {
+                SecureField(title, text: $text.value, prompt: Text(set ? "Paste a new key to replace it" : "Paste key"))
+                    .labelsHidden()
+                    .onSubmit(commit)
+                Button("Save", action: commit).disabled(text.value.trimmingCharacters(in: .whitespaces).isEmpty)
+                if savedHere { Button("Remove", role: .destructive) { save("") }.help("Remove the key saved from this app") }
             }
             .controlSize(.small)
-            .help("npx wrangler secret put \(secret) — run it in the worker folder, then paste the key")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(title) key, \(set ? "set" : "not set")")
+    }
+
+    private func commit() {
+        let key = text.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        save(key)
+        text.value = ""
     }
 }
 

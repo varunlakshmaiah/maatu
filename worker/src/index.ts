@@ -3,7 +3,7 @@ import { authorized } from "./auth";
 import { cleanup, edit, type CleanupLevel } from "./cleanup";
 import { transcribe } from "./router";
 import { mcp } from "./mcp";
-import { applyLayout, applyTerms, dataRoute, findSnippet, loadContext, pickMode, resolveStyle, saveHistory } from "./store";
+import { applyLayout, applyTerms, dataRoute, findSnippet, loadContext, pickMode, resolveStyle, saveHistory, withKeys } from "./store";
 
 const VERSION = "0.7.0";
 // shortcut: 25 MB matches the OpenAI transcription limit; the real Workers AI ceiling is unmeasured, chunk long audio if it turns out lower.
@@ -57,6 +57,8 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
 
   // D1 first: the dictionary is the speech model's recognition hint, and the mode can set the language.
   const context = await loadContext(env, app, site);
+  // Keys saved from the app, laid over the Worker's secrets.
+  env = withKeys(env, context.settings);
   const mode = pickMode(context.modes, field("mode_id"), app, site);
   const language = mode && isLanguage(mode.language) ? mode.language : requested;
   const order = language === "kn" || language === "mixed" ? context.settings.providers_kn : context.settings.providers_en;
@@ -110,7 +112,8 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
 async function openaiTranscribe(request: Request, env: Env): Promise<Response> {
   const input = await readAudio(request, "file");
   if (input instanceof Response) return input;
-  const stt = await transcribe(env, input.audio, {
+  const { settings } = await loadContext(env, null, null);
+  const stt = await transcribe(withKeys(env, settings), input.audio, {
     language: (input.form.get("language") as string | null) || undefined,
     prompt: (input.form.get("prompt") as string | null) || undefined,
   });

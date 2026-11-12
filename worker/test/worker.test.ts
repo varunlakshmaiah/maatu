@@ -325,6 +325,37 @@ describe("modes, styles, context and settings", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("keeps keys saved from the app private and uses them over the Worker's", async () => {
+    const { env, call } = makeEnv(RAW);
+    (env as any).GROQ_API_KEY = "from-worker";
+    expect((await call(api("PUT", "/settings", { GROQ_API_KEY: "has space" }))).status).toBe(400);
+    const saved = await (await call(api("PUT", "/settings", { GROQ_API_KEY: "from-app", providers_en: "groq" }))).json();
+    expect(JSON.stringify(saved)).not.toContain("from-app");
+    expect(saved).toMatchObject({ keys: { groq: true }, saved_keys: ["GROQ_API_KEY"] });
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "hi", language: "english" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }));
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer from-app");
+    // Removing it in the app falls back to the Worker secret.
+    expect(await (await call(api("PUT", "/settings", { GROQ_API_KEY: "" }))).json()).toMatchObject({ keys: { groq: true }, saved_keys: [] });
+  });
+
+  it("transcribes with an OpenAI-compatible server and never sends it the OpenAI key", async () => {
+    const { env, call } = makeEnv(RAW);
+    (env as any).OPENAI_API_KEY = "openai-key";
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "from custom" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call(api("PUT", "/settings", { providers_en: "openai,cloudflare", OPENAI_STT_URL: "https://stt.example.com/v1/audio/transcriptions", OPENAI_STT_MODEL: "big-whisper" }));
+    // A custom address without its own key is skipped: cloudflare answers.
+    expect(await (await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }))).json()).toMatchObject({ provider: "cloudflare" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await call(api("PUT", "/settings", { OPENAI_STT_KEY: "custom-key" }));
+    expect(await (await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }))).json()).toMatchObject({ raw: "from custom", provider: "openai" });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://stt.example.com/v1/audio/transcriptions");
+    expect((fetchMock.mock.calls[0][1].body as FormData).get("model")).toBe("big-whisper");
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer custom-key");
+  });
+
   it("uses the user's own key for a hosted cleanup model", async () => {
     const { env, call } = makeEnv(RAW);
     (env as any).OPENAI_API_KEY = "ok";

@@ -22,7 +22,7 @@ Private voice dictation: hold a key or tap a bubble, speak, and cleaned-up text 
 - **Your models**: Workers AI by default; Groq or ElevenLabs for speech and Groq or OpenAI for cleanup with your own keys.
 - **For agents**: an OpenAI-compatible transcription route and an MCP endpoint at `/mcp`.
 
-Optional keys are Worker secrets: `npx wrangler secret put GROQ_API_KEY` (also `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`). Then choose providers and the model in the Mac app under Library › Gateway.
+Provider keys (ElevenLabs, Groq, OpenAI, Gemini, Claude, and any OpenAI-compatible speech server) can be pasted in the Mac app under Settings › Gateway › API keys; they are saved on your gateway and never shown again. They can also be Worker secrets (`npx wrangler secret put GROQ_API_KEY`); a key saved from the app wins. Then choose providers and the model on the same page.
 
 ## Status
 
@@ -52,7 +52,7 @@ Then create `.env` in the repo root with `MAATU_URL=<your workers.dev URL>` and 
 
 **1. Mac app.** Create a code-signing certificate named `Maatu Dev` (Keychain Access › Certificate Assistant › Create a Certificate, type Code Signing), then `mac/build.sh --run`. Allow Microphone and Accessibility. Open Settings from the menu bar icon and paste the endpoint URL and token from `.env`. Hold Right Option, speak, release.
 
-**2. Dictionary and history.** Menu bar › Dictionary, Snippets, History. Add a term, dictate it. To enable ElevenLabs: `cd worker && npx wrangler secret put ELEVENLABS_API_KEY`. To send Kannada to it first, set `PROVIDERS_KN` to `elevenlabs,cloudflare` in `worker/wrangler.jsonc` and deploy.
+**2. Dictionary and history.** Menu bar › Dictionary, Snippets, History. Add a term, dictate it. To enable ElevenLabs: paste its key under Settings › Gateway › API keys, then switch it on and move it up in the Kannada list on the same page.
 
 **3. Android.** Install `android/app/build/outputs/apk/debug/app-debug.apk` (`adb install`), open Maatu, save the endpoint and token, allow the four permissions, then focus a text field in any app and tap the bubble.
 
