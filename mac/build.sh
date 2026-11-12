@@ -43,6 +43,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+# Release builds pass the tag's version.
+plutil -replace CFBundleShortVersionString -string "${MAATU_VERSION:-0.7.0}" "$app/Contents/Info.plist"
+
 identity="${MAATU_SIGN_ID:-Maatu Dev}"
 if security find-identity -p codesigning | grep -q "\"$identity\""; then
   codesign --force --deep --sign "$identity" "$app"

@@ -10,8 +10,10 @@ android {
         applicationId = "app.maatu"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.4.0"
+        // Release builds take the version from the tag (-PmaatuVersion=0.7.0). versionCode must only grow: 0.7.0 is 700.
+        val version = (findProperty("maatuVersion") as String?) ?: "0.7.0"
+        versionName = version
+        versionCode = version.substringBefore("-").split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
     }
 
     // Release signing comes from the environment (the release workflow's secrets), never from a file in the repo.
