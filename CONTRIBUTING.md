@@ -34,3 +34,5 @@ Thank you for helping. Maatu is a spare-time project, so replies may be slow, bu
 ## Releases
 
 Push a tag such as `v0.7.0`. The release workflow builds the Mac app and the Android APK and attaches them to a GitHub release.
+
+Android release builds are signed once `android/release-key.sh` has been run for the repository. It creates the key in `~/.maatu` and stores it as repository secrets. Until then, releases carry the debug build.
