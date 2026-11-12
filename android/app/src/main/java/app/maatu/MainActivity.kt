@@ -55,6 +55,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: View
     private lateinit var toolbar: MaterialToolbar
     private val dp get() = resources.displayMetrics.density
+    /** The gateway's settings while the providers screen is open; null until loaded. */
+    private var remote: JSONObject? = null
+    private var providersOpen = false
+    private val closeProviders = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = openProviders(false)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             insets
         }
         setContentView(root)
+        onBackPressedDispatcher.addCallback(this, closeProviders)
         nav.selectedItemId = savedInstanceState?.getInt("tab") ?: R.id.nav_home
     }
 
@@ -109,8 +116,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun show(tab: Int) {
+        if (tab != R.id.nav_settings && providersOpen) return openProviders(false, tab)
         content.removeAllViews()
-        val page = when (tab) {
+        val page = if (providersOpen) providersPage() else when (tab) {
             R.id.nav_history -> historyPage()
             R.id.nav_settings -> settingsPage()
             else -> homePage()
@@ -362,6 +370,38 @@ class MainActivity : AppCompatActivity() {
         })
         add(result)
         add(caption("Your own Cloudflare Worker. The token is encrypted with a key kept in this phone's keystore."))
+        add(linkRow("Providers and API keys", "Speech providers and their order, the cleanup model, and the keys they need") { openProviders(true) })
+
+        add(sectionTitle("Private mode"))
+        val packLine = caption("")
+        val download = tonalButton().apply { text = "Download for offline"; visibility = View.GONE }
+        fun refreshPack() {
+            val language = Prefs.language(this@MainActivity)
+            val name = if (language == "auto") "Your phone's language" else languageLabel(language)
+            OnDevice.pack(this@MainActivity, language) { pack ->
+                packLine.text = when (pack) {
+                    OnDevice.Pack.READY -> "$name works offline on this phone."
+                    OnDevice.Pack.DOWNLOADING -> "$name is downloading for offline use."
+                    OnDevice.Pack.AVAILABLE -> "$name is not downloaded for offline use yet."
+                    // Google's offline speech has English (India) and Hindi but no other Indian language.
+                    OnDevice.Pack.UNSUPPORTED -> if (OnDevice.supported(this@MainActivity)) "$name is not offered for offline speech by this phone. English and Hindi are; private mode on the Mac covers more."
+                        else "This phone cannot recognise speech offline. It needs Android 13 or later and Google's speech services."
+                }
+                download.visibility = if (pack == OnDevice.Pack.AVAILABLE) View.VISIBLE else View.GONE
+            }
+        }
+        download.setOnClickListener {
+            OnDevice.download(this@MainActivity, Prefs.language(this@MainActivity))
+            packLine.text = "Downloading. Android may ask you to confirm; it can take a minute."
+            download.visibility = View.GONE
+        }
+        add(switchRow("Keep speech on this phone", "Turned into text by the phone itself. Nothing reaches your gateway: no cleanup and no history.", Prefs.privateMode(this@MainActivity)) {
+            Prefs.setPrivateMode(this@MainActivity, it)
+        })
+        add(packLine)
+        add(download.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() } })
+        add(caption("Without private mode, offline speech still takes over when the gateway cannot be reached. Editing selected text always needs the gateway."))
+        refreshPack()
 
         add(sectionTitle("Writing"))
         add(label("Cleanup"))
@@ -378,7 +418,10 @@ class MainActivity : AppCompatActivity() {
                 inputType = InputType.TYPE_NULL
                 setSimpleItems(codes.map { languageLabel(it) }.toTypedArray())
                 setText(languageLabel(Prefs.language(this@MainActivity)), false)
-                setOnItemClickListener { _, _, position, _ -> Prefs.setLanguage(this@MainActivity, codes[position]) }
+                setOnItemClickListener { _, _, position, _ ->
+                    Prefs.setLanguage(this@MainActivity, codes[position])
+                    refreshPack()
+                }
             }
             addView(view)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (16 * dp).toInt() }
@@ -418,6 +461,283 @@ class MainActivity : AppCompatActivity() {
         add(sectionTitle("Permissions"))
         add(setupCard())
         add(caption("After the phone restarts, open Maatu once so the bubble can use the microphone again."))
+    }
+
+    // MARK: Providers
+
+    private data class Provider(val id: String, val name: String, val about: String, val keyStatus: String = id, val models: List<String> = emptyList())
+
+    private val speechProviders = listOf(
+        Provider("cloudflare", "Cloudflare Whisper", "Free, runs on your Worker"),
+        Provider("groq", "Groq Whisper", "The quickest to answer"),
+        Provider("elevenlabs", "ElevenLabs Scribe", "Recommended for Kannada"),
+        Provider("openai", "OpenAI-compatible", "OpenAI, or any server with the same API", keyStatus = "openai_stt"),
+    )
+
+    // shortcut: suggested model names are typed in by hand; any other name can be typed into the field.
+    private val cleanupHosts = listOf(
+        Provider("cloudflare", "Cloudflare Workers AI · Free", "", models = listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast")),
+        Provider("anthropic", "Claude", "", models = listOf("claude-haiku-5-5", "claude-sonnet-5-5")),
+        Provider("openai", "OpenAI", "", models = listOf("gpt-4.1-mini", "gpt-4.1")),
+        Provider("gemini", "Gemini", "", models = listOf("gemini-2.5-flash", "gemini-2.5-pro")),
+        Provider("groq", "Groq", "", models = listOf("llama-3.3-70b-versatile")),
+    )
+
+    /** Key name, where its status is reported, title, what it is used for. */
+    private val keyRows = listOf(
+        listOf("ELEVENLABS_API_KEY", "elevenlabs", "ElevenLabs", "Speech"),
+        listOf("GROQ_API_KEY", "groq", "Groq", "Speech and cleanup"),
+        listOf("OPENAI_API_KEY", "openai", "OpenAI", "Cleanup, and OpenAI speech when no speech key is set"),
+        listOf("GEMINI_API_KEY", "gemini", "Gemini", "Cleanup"),
+        listOf("ANTHROPIC_API_KEY", "anthropic", "Claude", "Cleanup"),
+        listOf("OPENAI_STT_KEY", "openai_stt", "OpenAI-compatible speech", "The server set below"),
+    )
+
+    private fun openProviders(open: Boolean, tab: Int = R.id.nav_settings) {
+        providersOpen = open
+        closeProviders.isEnabled = open
+        if (open) remote = null
+        toolbar.title = if (open) "Providers and keys" else "ಮಾತು  Maatu"
+        toolbar.navigationIcon = if (open) getDrawable(R.drawable.ic_back) else null
+        toolbar.navigationContentDescription = if (open) "Back" else null
+        toolbar.setNavigationOnClickListener { openProviders(false) }
+        if (nav.selectedItemId != tab) nav.selectedItemId = tab else show(tab)
+    }
+
+    /** The gateway's settings, shared by every device: what Maatu sends speech to, and the keys it uses. */
+    private fun providersPage(): View = page {
+        val settings = remote
+        if (settings == null) {
+            add(caption("Loading your gateway's settings…"))
+            thread {
+                val result = runCatching { JSONObject(Gateway.get(this@MainActivity, "settings")) }
+                runOnUiThread {
+                    if (!providersOpen) return@runOnUiThread
+                    result.onSuccess { remote = it; refreshProviders() }
+                    result.onFailure { add(caption(it.message ?: "Could not reach the gateway").apply { setTextColor(getColor(R.color.held)) }) }
+                }
+            }
+            return@page
+        }
+        val keys = settings.optJSONObject("keys")
+        for ((setting, title) in listOf("providers_en" to "English and auto-detect", "providers_kn" to "Kannada and mixed")) {
+            add(sectionTitle(title))
+            val order = settings.optString(setting).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            add(card {
+                val ids = order + speechProviders.map { it.id }.filter { it !in order }
+                ids.forEachIndexed { index, id ->
+                    if (index > 0) addView(MaterialDivider(context))
+                    speechProviders.firstOrNull { it.id == id }?.let { addView(speechRow(it, order, setting, keys)) }
+                }
+            })
+        }
+        add(caption("Tried from the top. When one fails or has no key, the next takes over."))
+
+        add(sectionTitle("Cleanup"))
+        val (hostId, model) = cleanupModel(settings.optString("cleanup_model"))
+        val host = cleanupHosts.firstOrNull { it.id == hostId } ?: cleanupHosts[0]
+        add(dropdown("Provider", cleanupHosts.map { it.name }, host.name) { index ->
+            val next = cleanupHosts[index]
+            saveRemote("cleanup_model", modelValue(next.id, next.models[0]))
+        })
+        add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
+            hint = "Model"
+            helperText = "Pick one, or type any model name and press Done"
+            addView(MaterialAutoCompleteTextView(context).apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                setSimpleItems(host.models.toTypedArray())
+                setText(model, false)
+                setOnItemClickListener { _, _, position, _ -> saveRemote("cleanup_model", modelValue(host.id, host.models[position])) }
+                setOnEditorActionListener { view, _, _ ->
+                    view.text.toString().trim().takeIf { it.isNotEmpty() }?.let { saveRemote("cleanup_model", modelValue(host.id, it)) }
+                    false
+                }
+            })
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * dp).toInt() }
+        })
+        if (hostId != "cloudflare" && keys?.optBoolean(hostId) == false) add(keyNeeded("Until it is set, cleanup falls back to the words as spoken."))
+        add(caption("Turns what you said into finished text: punctuation, fillers removed, your tone. A mode can pick its own model."))
+
+        add(sectionTitle("API keys"))
+        val saved = settings.optJSONArray("saved_keys")?.let { list -> (0 until list.length()).map { list.getString(it) } } ?: emptyList()
+        add(card {
+            keyRows.forEachIndexed { index, (name, status, title, use) ->
+                if (index > 0) addView(MaterialDivider(context))
+                addView(keyRow(name, title, use, keys?.optBoolean(status) == true, name in saved))
+            }
+        })
+        add(sectionTitle("OpenAI-compatible speech server"))
+        val server = field("Speech server", settings.optString("OPENAI_STT_URL"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI).apply {
+            placeholderText = "https://api.openai.com/v1/audio/transcriptions"
+        }
+        val sttModel = field("Speech model", settings.optString("OPENAI_STT_MODEL"), InputType.TYPE_CLASS_TEXT).apply { placeholderText = "whisper-1" }
+        add(server)
+        add(sttModel)
+        add(tonalButton().apply {
+            text = "Save"
+            setOnClickListener {
+                saveRemote(JSONObject().put("OPENAI_STT_URL", server.editText?.text.toString().trim()).put("OPENAI_STT_MODEL", sttModel.editText?.text.toString().trim()))
+            }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        add(caption("Leave both empty to use OpenAI itself. Keys are saved on your gateway for every device and never shown again. A key saved here replaces one set with wrangler."))
+    }
+
+    /** One speech provider: its place in the order, a switch, and arrows to move it. */
+    private fun speechRow(provider: Provider, order: List<String>, setting: String, keys: JSONObject?): View {
+        val position = order.indexOf(provider.id)
+        val on = position >= 0
+        val ready = provider.id == "cloudflare" || keys == null || keys.optBoolean(provider.keyStatus)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+        }
+        row.addView(TextView(this).apply {
+            text = if (on) "${position + 1}" else ""
+            gravity = Gravity.CENTER
+            setTextColor(getColor(if (on) R.color.on_tint else R.color.ink_secondary))
+            background = if (on) circle(getColor(R.color.tint)) else ring(getColor(R.color.outline))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams((26 * dp).toInt(), (26 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(label(provider.name).apply { setPadding(0, 0, 0, 0); setTextColor(getColor(if (on) R.color.ink else R.color.ink_secondary)) })
+        words.addView(caption(provider.about).apply { setPadding(0, 0, 0, 0) })
+        if (on && !ready) words.addView(keyNeeded("Skipped until it is set."))
+        row.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (on && order.size > 1) {
+            row.addView(arrow(R.drawable.ic_arrow_up, "Try ${provider.name} earlier", position > 0) { saveRemote(setting, order.toMutableList().apply { add(position - 1, removeAt(position)) }.joinToString(",")) })
+            row.addView(arrow(R.drawable.ic_arrow_down, "Try ${provider.name} later", position < order.size - 1) { saveRemote(setting, order.toMutableList().apply { add(position + 1, removeAt(position)) }.joinToString(",")) })
+        }
+        row.addView(MaterialSwitch(this).apply {
+            isChecked = on
+            contentDescription = "Use ${provider.name}"
+            // At least one provider must stay on, or nothing could hear you.
+            isEnabled = !(on && order.size == 1)
+            setOnCheckedChangeListener { _, checked -> saveRemote(setting, (if (checked) order + provider.id else order - provider.id).joinToString(",")) }
+        })
+        return row
+    }
+
+    private fun arrow(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) = android.widget.ImageButton(this).apply {
+        setImageResource(icon)
+        imageTintList = ColorStateList.valueOf(getColor(R.color.ink_secondary))
+        background = getDrawable(android.R.drawable.list_selector_background)
+        contentDescription = description
+        isEnabled = enabled
+        alpha = if (enabled) 1f else 0.3f
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (48 * dp).toInt())
+    }
+
+    /** One key: whether it is set, a field to paste a new one, and Remove for a key saved from an app. */
+    private fun keyRow(name: String, title: String, use: String, set: Boolean, savedHere: Boolean): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+        val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(title).apply { setPadding(0, 0, 0, 0) })
+            addView(caption(use).apply { setPadding(0, 0, 0, 0) })
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(caption(if (set) (if (savedHere) "Set" else "Set on the Worker") else "Not set").apply {
+            setTextColor(getColor(if (set) R.color.tint else R.color.ink_secondary))
+        })
+        addView(head)
+        val input = field(if (set) "Paste a new key to replace it" else "Paste key", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+            endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
+            (layoutParams as LinearLayout.LayoutParams).topMargin = (8 * dp).toInt()
+        }
+        addView(input)
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(tonalButton().apply {
+                text = "Save"
+                setOnClickListener {
+                    val key = input.editText?.text.toString().trim()
+                    if (key.isNotEmpty()) saveRemote(name, key)
+                }
+            })
+            if (savedHere) addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = "Remove"
+                setOnClickListener { saveRemote(name, "") }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * dp).toInt() })
+        })
+    }
+
+    private fun keyNeeded(consequence: String) = caption("Needs a key: add it under API keys. $consequence")
+
+    /** "" is the built-in default, a Workers AI id stays as it is, anything else is "host:model". */
+    private fun cleanupModel(value: String): Pair<String, String> = when {
+        value.isEmpty() -> "cloudflare" to cleanupHosts[0].models[0]
+        value.startsWith("@cf/") -> "cloudflare" to value
+        ":" in value -> value.substringBefore(":") to value.substringAfter(":")
+        else -> "cloudflare" to value
+    }
+
+    private fun modelValue(host: String, model: String) =
+        if (host == "cloudflare") (if (model == cleanupHosts[0].models[0]) "" else model) else "$host:$model"
+
+    private fun saveRemote(key: String, value: String) = saveRemote(JSONObject().put(key, value))
+
+    private fun saveRemote(changes: JSONObject) {
+        thread {
+            val result = runCatching { JSONObject(Gateway.put(this, "settings", changes)) }
+            runOnUiThread {
+                result.onSuccess { remote = it; snack("Saved for every device") }
+                result.onFailure { snack(it.message ?: "Could not save") }
+                refreshProviders()
+            }
+        }
+    }
+
+    /** Rebuilds the providers screen where it was scrolled to. */
+    private fun refreshProviders() {
+        if (!providersOpen) return
+        val scroll = (content.getChildAt(0) as? NestedScrollView)?.scrollY ?: 0
+        show(nav.selectedItemId)
+        (content.getChildAt(0) as? NestedScrollView)?.post { (content.getChildAt(0) as? NestedScrollView)?.scrollTo(0, scroll) }
+    }
+
+    private fun card(build: LinearLayout.() -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(getColor(R.color.sheet), getColor(R.color.rule))
+        setPadding((16 * dp).toInt(), (4 * dp).toInt(), (12 * dp).toInt(), (4 * dp).toInt())
+        build()
+    }
+
+    private fun dropdown(hint: String, items: List<String>, current: String, onPick: (Int) -> Unit) =
+        TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
+            this.hint = hint
+            addView(MaterialAutoCompleteTextView(context).apply {
+                inputType = InputType.TYPE_NULL
+                setSimpleItems(items.toTypedArray())
+                setText(current, false)
+                setOnItemClickListener { _, _, position, _ -> onPick(position) }
+            })
+        }
+
+    /** A row that opens another screen. */
+    private fun linkRow(title: String, detail: String, onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, (16 * dp).toInt(), 0, (12 * dp).toInt())
+        isClickable = true
+        isFocusable = true
+        foreground = getDrawable(android.R.drawable.list_selector_background)
+        contentDescription = "$title. $detail"
+        setOnClickListener { onClick() }
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(title).apply { setPadding(0, 0, 0, 0) })
+            addView(caption(detail))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            imageTintList = ColorStateList.valueOf(getColor(R.color.ink_secondary))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
     }
 
     private fun cleanupText(level: String) = when (level) {

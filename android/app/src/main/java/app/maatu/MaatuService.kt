@@ -230,22 +230,36 @@ class MaatuService : AccessibilityService() {
     private fun send(wav: ByteArray, fields: Map<String, String>) {
         setState(State.WORKING)
         lastRequest = wav to fields
+        if (Prefs.privateMode(this)) return transcribeHere(wav, fields)
         thread {
             val result = runCatching { Gateway.dictate(this, wav, fields) }
             main.post {
-                result.onSuccess {
-                    lastRequest = null
-                    setState(State.IDLE)
-                    if (it.isNotEmpty()) {
-                        insert(it)
-                        stamp(it)
-                    }
-                }.onFailure {
-                    // Keep the audio: tapping the bubble sends it again.
-                    setState(State.FAILED)
-                    toast("${it.message ?: "Dictation failed"}. Tap the bubble to retry, hold it to discard.")
-                }
+                // No network: the phone's own recognizer takes over, without cleanup.
+                val offline = result.exceptionOrNull()?.message?.startsWith("Offline") == true
+                if (offline && OnDevice.supported(this) && fields["mode"] != "command") transcribeHere(wav, fields) else finish(result)
             }
+        }
+    }
+
+    /** Speech to text on the phone. The audio never leaves it; there is no cleanup and no history. */
+    private fun transcribeHere(wav: ByteArray, fields: Map<String, String>) {
+        if (fields["mode"] == "command") return finish(Result.failure(java.io.IOException("Editing selected text needs the gateway; turn off private mode")))
+        // Recorder.stop() returns a WAV: the recognizer wants the samples after its 44-byte header.
+        OnDevice.transcribe(this, wav.copyOfRange(44, wav.size), fields["language"] ?: "auto") { finish(it) }
+    }
+
+    private fun finish(result: Result<String>) {
+        result.onSuccess {
+            lastRequest = null
+            setState(State.IDLE)
+            if (it.isNotEmpty()) {
+                insert(it)
+                stamp(it)
+            }
+        }.onFailure {
+            // Keep the audio: tapping the bubble sends it again.
+            setState(State.FAILED)
+            toast("${it.message ?: "Dictation failed"}. Tap the bubble to retry, hold it to discard.")
         }
     }
 

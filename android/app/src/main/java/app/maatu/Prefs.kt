@@ -46,6 +46,10 @@ object Prefs {
     fun cleanup(context: Context): String = prefs(context).getString("cleanup", "full") ?: "full"
     fun setCleanup(context: Context, value: String) = prefs(context).edit().putString("cleanup", value).apply()
 
+    /** Private mode: speech is turned into text on this phone and nothing is sent to the gateway. */
+    fun privateMode(context: Context): Boolean = prefs(context).getBoolean("privateMode", false)
+    fun setPrivateMode(context: Context, value: Boolean) = prefs(context).edit().putBoolean("privateMode", value).apply()
+
     fun historyOn(context: Context): Boolean = prefs(context).getBoolean("history", true)
     fun setHistoryOn(context: Context, value: Boolean) = prefs(context).edit().putBoolean("history", value).apply()
 

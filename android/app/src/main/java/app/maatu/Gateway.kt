@@ -29,6 +29,31 @@ object Gateway {
         }
     }
 
+    /** PUT a JSON body, such as settings. Returns the response body. */
+    fun put(context: Context, path: String, body: JSONObject): String {
+        val endpoint = Prefs.endpoint(context)
+        val token = Prefs.token(context)
+        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException("Set the endpoint and token first")
+        val connection = URL("$endpoint/$path").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "PUT"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.doOutput = true
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(body.toString().toByteArray()) }
+            val status = connection.responseCode
+            val text = (if (status < 300) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (status >= 300) throw IOException(runCatching { JSONObject(text).optString("error") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "Gateway error $status")
+            return text
+        } catch (e: java.net.UnknownHostException) {
+            throw IOException("Offline: the gateway is unreachable")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Returns the cleaned text. Throws IOException with a message fit to show the user. */
     fun dictate(context: Context, wav: ByteArray, fields: Map<String, String>): String {
         val endpoint = Prefs.endpoint(context)
