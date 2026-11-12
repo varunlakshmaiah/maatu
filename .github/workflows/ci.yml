@@ -18,6 +18,8 @@ jobs:
       - run: npm ci
       # The real config is git-ignored; the example has the same bindings.
       - run: cp wrangler.example.jsonc wrangler.jsonc
+      # The secrets' names, so `wrangler types` declares them; the values are placeholders.
+      - run: cp .dev.vars.example .dev.vars
       - run: npm run typecheck
       - run: npm test
 
