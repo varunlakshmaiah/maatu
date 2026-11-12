@@ -4,23 +4,52 @@ import WhisperKit
 /// On-device transcription for private mode and for when the gateway is unreachable (Phase 5).
 actor LocalSpeech {
     static let shared = LocalSpeech()
-    private var kit: WhisperKit?
+    private var loading: (model: String, task: Task<WhisperKit, Error>)?
 
     /// Downloads the model on first use (about 630 MB), then loads it. Needs the network once.
-    func prepare() async throws {
-        guard kit == nil else { return }
+    /// GPU, not the Neural Engine: compiling this model for the Neural Engine takes minutes on first use and again
+    /// whenever macOS drops its cache, which left dictation spinning. The GPU loads it in seconds.
+    func prepare() async throws -> WhisperKit {
+        let model = Settings.string("localModel")
+        if loading?.model != model {
+            let compute = ModelComputeOptions(audioEncoderCompute: .cpuAndGPU, textDecoderCompute: .cpuAndGPU)
+            // Once downloaded, load straight from disk: asking Hugging Face for updates first stalled loading for a minute
+            // and is a network call private mode should not make.
+            let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("huggingface")
+            let folder = base.appendingPathComponent("models/argmaxinc/whisperkit-coreml/\(model)")
+            let local = FileManager.default.fileExists(atPath: folder.appendingPathComponent("AudioEncoder.mlmodelc").path)
+            let config = local
+                ? WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: base, computeOptions: compute, download: false)
+                : WhisperKitConfig(model: model, computeOptions: compute)
+            loading = (model, Task { try await WhisperKit(config) })
+        }
         do {
-            kit = try await WhisperKit(WhisperKitConfig(model: Settings.string("localModel")))
+            return try await loading!.task.value
         } catch {
+            loading = nil
             throw MaatuError.local("On-device model unavailable: \(error.localizedDescription)")
         }
     }
 
+    /// Starts loading ahead of the first dictation, so private mode is ready when the key is pressed.
+    nonisolated func warmUp() {
+        Task { _ = try? await prepare() }
+    }
+
     func transcribe(_ samples: [Float], language: String) async throws -> (text: String, language: String) {
-        try await prepare()
+        // A dictation never waits on loading for more than a minute: it is held for Retry instead of spinning.
+        let kit = try await withThrowingTaskGroup(of: WhisperKit?.self) { group in
+            group.addTask { try await self.prepare() }
+            group.addTask { try await Task.sleep(for: .seconds(60)); return nil }
+            defer { group.cancelAll() }
+            guard let first = try await group.next(), let kit = first else {
+                throw MaatuError.local("The on-device model is still loading. Retry in a moment.")
+            }
+            return kit
+        }
         let forced = ["mixed", "auto"].contains(language) ? nil : language
         let options = DecodingOptions(language: forced, detectLanguage: forced == nil)
-        let results = try await kit!.transcribe(audioArray: samples, decodeOptions: options)
+        let results = try await kit.transcribe(audioArray: samples, decodeOptions: options)
         let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         return (text, results.first?.language ?? forced ?? "unknown")
     }

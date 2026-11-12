@@ -64,6 +64,7 @@ struct MenuPanel: View {
                 }
                 Spacer()
                 Toggle("Private mode", isOn: $privateMode).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                    .onChange(of: privateMode) { if privateMode { LocalSpeech.shared.warmUp() } }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

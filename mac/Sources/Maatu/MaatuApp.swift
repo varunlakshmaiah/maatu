@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Dictation.shared.start()
         Library.shared.loadModes()
+        if Settings.bool("privateMode") { LocalSpeech.shared.warmUp() }
     }
 
     /// Deep links: maatu://record (toggle), maatu://stop, maatu://mode?name=Mail (empty name = automatic).
