@@ -4,6 +4,15 @@
 
 *Maatu* (ಮಾತು) is Kannada for speech.
 
+<p align="center">
+  <img src="docs/images/mac-panel.png" alt="The Mac menu bar panel: language, mode, last dictation and private mode" width="300">
+  &nbsp;
+  <img src="docs/images/android-providers.png" alt="Android: speech providers in the order they are tried, each with a switch" width="250">
+</p>
+<p align="center">
+  <img src="docs/images/mac-sent.png" alt="After dictating on the Mac: a pill reading Sent to Slack, with a postmark" width="420">
+</p>
+
 - **Yours end to end.** It runs on your own free Cloudflare Worker. No accounts, no subscription, no telemetry. Audio is never stored anywhere.
 - **Kannada as a first language.** Kannada, English and mixed Kannada–English speech, plus Hindi, Tamil, Telugu, Malayalam, Marathi, Bengali and more.
 - **Finished text, not a transcript.** Filler words go, your corrections are kept ("at five, no, six" becomes "at six"), punctuation and lists are added, and the tone fits the app: casual in chat, formal in mail, exact in code.
