@@ -1,0 +1,26 @@
+name: Something does not work
+description: Dictation, an app, or the gateway behaves wrongly
+labels: [bug]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where
+      options: [Mac app, Android app, Gateway, Setup or docs]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Steps to reproduce if you have them. Never paste your token, API keys or anything private you dictated.
+    validations: { required: true }
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: "Mac: Settings › General › Copy diagnostics (it never includes your token or dictations). Android: phone model and Android version."
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language spoken
+      options: [English, Kannada, Mixed Kannada and English, Other]

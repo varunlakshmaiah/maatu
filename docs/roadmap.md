@@ -1,7 +1,6 @@
 # Maatu roadmap to 100%
 
-Written 2026-11-11. Baseline: 84 of 140 on the side-by-side scoring against Wispr Flow (97) and Superwhisper (120).
-The score assumes the built features work; most have only been compiled. `NOTES.md` records what is verified.
+Written 2026-11-11 and kept up to date. Most built features have only been compiled and unit-tested; `notes.md` records what is verified.
 
 Complexity: **S** a sitting, **M** a focused session, **L** several sessions, **XL** a project of its own.
 Priority: **P0** blocks everything after it, **P1** closes the gap to the commercial apps, **P2** large features, **P3** blocked on tools or hardware.
@@ -48,7 +47,7 @@ Not built in this pass:
 | D5, D6 Audio replay | Waiting on the user's decision about storing audio |
 | E1–E4 | Blocked on Xcode, a Windows machine, and Apple accounts |
 
-## Milestone A — Prove what exists (84 → about 104)
+## Milestone A — Prove what exists
 
 Nothing here is new code unless a test fails. Every failure found becomes a fix before moving on.
 
@@ -64,7 +63,7 @@ Nothing here is new code unless a test fails. Every failure found becomes a fix 
 | A8 | Meetings: one real call; confirm both sides are captured and the summary is sound | S | P0 | User, Claude fixes | A2 |
 | A9 | Tag `phase-0` to `phase-5` as each original gate passes | S | P0 | User | A1–A8 |
 
-## Milestone B — Harden (about 104 → 110)
+## Milestone B — Harden
 
 | ID | Item | Complexity | Priority | Owner | Depends on |
 |---|---|---|---|---|---|
@@ -77,7 +76,7 @@ Nothing here is new code unless a test fails. Every failure found becomes a fix 
 | B7 | Diagnostics: an error log in each app and a "copy report" button | S | P1 | Claude | — |
 | B8 | Second speech provider live (ElevenLabs or Groq) so fallback is real | S | P1 | User key, Claude | A3 |
 
-## Milestone C — Close the feature gap (about 110 → 124)
+## Milestone C — Close the feature gap
 
 | ID | Item | Complexity | Priority | Owner | Depends on |
 |---|---|---|---|---|---|
@@ -97,7 +96,7 @@ Nothing here is new code unless a test fails. Every failure found becomes a fix 
 | C14 | MCP verified with a real client; a Claude Code plugin for voice answers | M | P1 | Claude | — |
 | C15 | Language picker beyond English and Kannada | S | P1 | Claude | — |
 
-## Milestone D — Large features (about 124 → 134)
+## Milestone D — Large features
 
 | ID | Item | Complexity | Priority | Owner | Depends on |
 |---|---|---|---|---|---|
@@ -108,7 +107,7 @@ Nothing here is new code unless a test fails. Every failure found becomes a fix 
 | D5 | Decide on optional audio retention for history replay | S | P2 | User | — |
 | D6 | Audio replay in history, if D5 says yes | M | P2 | Claude | D5 |
 
-## Milestone E — Platforms and distribution (about 134 → 140)
+## Milestone E — Platforms and distribution
 
 | ID | Item | Complexity | Priority | Owner | Depends on |
 |---|---|---|---|---|---|

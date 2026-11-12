@@ -1,65 +1,91 @@
-# Maatu
+# Maatu · ಮಾತು
 
-Private voice dictation: hold a key or tap a bubble, speak, and cleaned-up text lands in the focused app.
+**Private voice dictation for Mac and Android.** Hold a key or tap a bubble, speak, and cleaned-up text lands in whatever app you are typing in. Speak English, Kannada, or both in one sentence.
 
-- `PROJECT_PLAN.md`: the plan, architecture, API contract and phases.
-- `NOTES.md`: running record of decisions, what is verified, and what is not.
-- `worker/`: Cloudflare Worker gateway. `npm test`, `npm run dev`, `npm run deploy`.
-- `mac/`: menu bar app. `mac/build.sh --run`.
-- `android/`: bubble app. Open in Android Studio, or `./gradlew assembleDebug`.
-- `scripts/voice-test.sh`: send a recording, print text and timings.
-- `scripts/maatu`: command-line access to history, dictionary, snippets, modes, meetings and file transcription.
+*Maatu* (ಮಾತು) is Kannada for speech.
+
+- **Yours end to end.** It runs on your own free Cloudflare Worker. No accounts, no subscription, no telemetry. Audio is never stored anywhere.
+- **Kannada as a first language.** Kannada, English and mixed Kannada–English speech, plus Hindi, Tamil, Telugu, Malayalam, Marathi, Bengali and more.
+- **Finished text, not a transcript.** Filler words go, your corrections are kept ("at five, no, six" becomes "at six"), punctuation and lists are added, and the tone fits the app: casual in chat, formal in mail, exact in code.
+- **Choose your models.** Free Workers AI by default. Add a key to use Groq, ElevenLabs, OpenAI or any OpenAI-compatible speech server, and Claude, Gemini, OpenAI or Groq for cleanup. Each one falls back to the next.
+- **Private mode.** Speech is turned into text on the Mac or phone itself, with nothing sent anywhere.
 
 ## What it does
 
-- **Dictation anywhere** on Mac (hold a key, or double-tap for hands-free) and Android (floating bubble), with filler removal, self-correction, spoken "new line" and "new paragraph", and numbered lists.
-- **Modes**: your own cleanup instructions, optionally tied to apps and sites, with a language and model each. Mail, Note and To English are included.
-- **Automatic tone** by the kind of app: casual for messaging, formal for mail, code style for editors and terminals.
-- **Command Mode**: select text and speak an edit.
-- **Dictionary, snippets, history, stats and notes**, shared across devices through the gateway. The dictionary can learn spellings from corrections you type.
-- **Meetings** on Mac: records you and the call, transcribes as it goes, writes a summary. Only text is kept.
-- **Private mode** on Mac: on-device speech, optional Ollama cleanup, automatic when offline.
-- **Your models**: Workers AI by default; Groq or ElevenLabs for speech and Groq or OpenAI for cleanup with your own keys.
-- **For agents**: an OpenAI-compatible transcription route and an MCP endpoint at `/mcp`.
+| | Mac | Android |
+|---|---|---|
+| Dictate into any app | Hold Right Option, or double-tap for hands-free | Tap the floating bubble |
+| Edit selected text by voice ("make this shorter") | Hold Right Command | Select text, then tap the bubble |
+| Modes: your own instructions, per app or site | ✓ | ✓ |
+| Dictionary that learns your spellings, and snippets | ✓ | ✓ (shared) |
+| History, search, stats | ✓ | ✓ |
+| Meetings: records both sides of a call, writes a summary | ✓ | |
+| Transcribe audio and video files | ✓ | |
+| Private mode, on device | Whisper, any language it knows | English and Hindi (Android's offline speech) |
 
-Provider keys (ElevenLabs, Groq, OpenAI, Gemini, Claude, and any OpenAI-compatible speech server) can be pasted in the Mac app under Settings › Gateway › API keys; they are saved on your gateway and never shown again. They can also be Worker secrets (`npx wrangler secret put GROQ_API_KEY`); a key saved from the app wins. Then choose providers and the model on the same page.
+Everything you teach Maatu (dictionary, snippets, modes, history) lives on your gateway and is shared between your devices.
+
+## Quick start
+
+You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up) and [Node.js](https://nodejs.org) 22 or later.
+
+**1. Set up your gateway** (about five minutes):
+
+```sh
+git clone https://github.com/varunlakshmaiah/maatu.git
+cd maatu/worker
+npm install
+npm run setup
+```
+
+The script signs you in to Cloudflare, creates the database, deploys the gateway and prints its **address** and **token**. Keep the token private.
+
+**2. Install the apps** from the [latest release](https://github.com/varunlakshmaiah/maatu/releases/latest):
+
+- **Mac** (macOS 14+): unzip, move `Maatu.app` to Applications, right-click it › **Open** the first time. Paste the address and token in the window that opens, and allow Microphone and Accessibility.
+- **Android** (Android 10+): open the APK on the phone. In Maatu, paste the address and token under Settings, then follow the checklist on the home screen.
+
+**3. Speak.** On the Mac, click into any text field, hold Right Option, talk, let go. On Android, tap into a text field and tap the bubble that appears.
+
+### Adding providers
+
+Open **Settings › Gateway** on the Mac, or **Settings › Providers and API keys** on Android. Paste a key, switch the provider on, and move it up the list with the arrows. ElevenLabs is recommended for Kannada; Groq answers fastest.
+
+## Costs
+
+The gateway runs on Cloudflare's free plan, which covers personal use. Workers AI includes a free daily allowance; beyond it Cloudflare bills per use. Groq, ElevenLabs, OpenAI, Claude and Gemini bill you directly for what you use with your own key.
+
+## How it works
+
+```
+ Mac app / Android app ── audio ──▶  your Cloudflare Worker  ──▶ speech provider (Workers AI, Groq, ElevenLabs, …)
+        ▲                               │      ▲                         │
+        └──────── finished text ────────┘      └── cleanup model ◀── text┘
+                                     D1: dictionary, snippets, modes, history (text only)
+```
+
+- `worker/`: the gateway (TypeScript, Cloudflare Workers, D1). Also serves an OpenAI-compatible transcription route and an MCP endpoint, so your own tools and agents can use it.
+- `mac/`: the menu bar app (SwiftUI, built with the Swift command line tools).
+- `android/`: the bubble app (Kotlin, Material Components).
+- `scripts/maatu`: command line access to history, dictionary, snippets, modes, meetings and file transcription.
+- `docs/`: the [architecture and plan](docs/plan.md), the [roadmap](docs/roadmap.md), the [build notes](docs/notes.md) and a [testing guide](docs/testing.md).
+
+## Troubleshooting
+
+- **Mac keeps asking for Keychain or Accessibility after an update.** The release build is not notarised, so macOS treats each version as new. Allow it again. If you build from source, create a code-signing certificate named `Maatu Dev` once (Keychain Access › Certificate Assistant › Create a Certificate, type Code Signing) and the grants persist.
+- **Android: "Restricted setting" when turning on Accessibility.** Open App info for Maatu › ⋮ › **Allow restricted settings**, then try again.
+- **Android: the bubble stops after a restart.** Open Maatu once so it can use the microphone in the background, and allow it to run in the background when asked.
+- **"Unauthorized".** The token in the app does not match the gateway. Run `npm run setup -- --new-token` and paste the new one into both apps.
+- **Slow.** Add a Groq key and put Groq first in the speech list.
 
 ## Status
 
-Early and lightly tested. The gateway is covered by unit tests; the Mac and Android apps have only been checked by hand. See `NOTES.md` for what is verified.
+Young and lightly tested: the gateway has unit tests and CI builds both apps, but most features have been used by one person. See [docs/notes.md](docs/notes.md) for what is verified and [docs/roadmap.md](docs/roadmap.md) for what is next. Bug reports are very welcome.
 
-## Run your own
+## Contributing and security
 
-You need a Cloudflare account (the free plan is enough to start), Node 22+, and for the apps a Mac with the Swift command line tools and Android Studio.
-
-```
-cd worker
-npm install
-cp wrangler.example.jsonc wrangler.jsonc   # your local config, git-ignored
-npx wrangler d1 create maatu          # put the printed database_id into wrangler.jsonc
-npx wrangler d1 migrations apply maatu --remote
-openssl rand -hex 32                   # your token
-npx wrangler secret put AUTH_TOKEN     # paste the token
-npx wrangler deploy
-```
-
-Then create `.env` in the repo root with `MAATU_URL=<your workers.dev URL>` and `MAATU_TOKEN=<your token>`, and use the same two values in the Mac and Android apps. The gateway has no rate limit yet: the token is its only protection, so keep it private.
-
-## Testing each phase
-
-**0. Gateway.** Record three voice memos (English, Kannada, mixed) into `samples/`, then:
-`scripts/voice-test.sh samples/english.m4a en`, `... kannada.m4a kn`, `... mixed.m4a mixed`.
-
-**1. Mac app.** Create a code-signing certificate named `Maatu Dev` (Keychain Access › Certificate Assistant › Create a Certificate, type Code Signing), then `mac/build.sh --run`. Allow Microphone and Accessibility. Open Settings from the menu bar icon and paste the endpoint URL and token from `.env`. Hold Right Option, speak, release.
-
-**2. Dictionary and history.** Menu bar › Dictionary, Snippets, History. Add a term, dictate it. To enable ElevenLabs: paste its key under Settings › Gateway › API keys, then switch it on and move it up in the Kannada list on the same page.
-
-**3. Android.** Install `android/app/build/outputs/apk/debug/app-debug.apk` (`adb install`), open Maatu, save the endpoint and token, allow the four permissions, then focus a text field in any app and tap the bubble.
-
-**4. Power features.** App tone: add a bundle ID and style under App tone. Snippets: add a trigger and text, then say only the trigger. Command Mode: select text, hold Right Command, say the edit.
-
-**5. Private mode.** Settings › Download on-device model, turn on Private mode, switch Wi-Fi off, dictate.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).

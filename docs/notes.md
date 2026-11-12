@@ -59,7 +59,7 @@ First round (phases 0–5):
 - 2026-11-11: Context (text before the cursor, selection, recent clipboard, site) is on by default on the Mac and can be turned off. Password fields are never read.
 - 2026-11-11: Provider order and cleanup model moved from deploy config to gateway settings; the deploy config values are the defaults.
 - 2026-11-11: Hands-free on the Mac is a double tap of the dictate key; a single quick tap is discarded after half a second.
-- 2026-11-12: Third pass (see ROADMAP.md "Status"). Gateway rate limit is 120 requests a minute per address, checked before the token.
+- 2026-11-12: Third pass (see roadmap.md "Status"). Gateway rate limit is 120 requests a minute per address, checked before the token.
 - 2026-11-12: WAV recordings over 90 s are cut into 60 s pieces at the quietest moment near each cut and transcribed four at a time. The speech timeout is now 60 s because a 60 s piece took about 20 s.
 - 2026-11-12: Claude cleanup models go through the official Anthropic SDK (`anthropic:<model>`); Gemini, OpenAI and Groq use their OpenAI-style endpoints. All keys are Worker secrets.
 - 2026-11-12: `language` accepts any two- or three-letter code, plus mixed and auto.

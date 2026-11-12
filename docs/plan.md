@@ -1,21 +1,24 @@
 # Maatu — private voice dictation (project plan)
 
-Name: **Maatu** (ಮಾತು, Kannada for speech). A private, Wispr Flow-style dictation system for one user.
+Name: **Maatu** (ಮಾತು, Kannada for speech). A private dictation system: each person runs their own gateway.
 Hold a key or tap a bubble, speak, and cleaned-up text lands in whatever app has focus.
 
 Plan written 2026-11-11. No code exists yet.
 
 ---
 
-## 1. How to use this file with Claude
+## 1. How this plan was used
 
-1. Create an empty git repo and put this file in the root as `PROJECT_PLAN.md`.
+The project was built with Claude Code one phase at a time, using the steps below. They are kept as a record.
+
+
+1. Create an empty git repo and put this file in the root as `docs/plan.md`.
 2. Start each session with:
-   > Read PROJECT_PLAN.md and NOTES.md. Do Phase N only. Stop at the phase gate and tell me how to test it.
-3. Claude updates `NOTES.md` at the end of every session (decisions made, current state, what is next).
+   > Read docs/plan.md and docs/notes.md. Do Phase N only. Stop at the phase gate and tell me how to test it.
+3. Claude updates `docs/notes.md` at the end of every session (decisions made, current state, what is next).
 4. Do not start a phase until the previous phase's gate has passed and been tagged in git.
 
-`NOTES.md` is the running record. This file is the plan; change it only when a decision changes.
+`docs/notes.md` is the running record. This file is the plan; change it only when a decision changes.
 
 ---
 
@@ -149,8 +152,8 @@ Client settings stay on each device: hotkey, default language, cleanup level, hi
 
 ```
 maatu/
-├── PROJECT_PLAN.md
-├── NOTES.md                  # running record, updated every session
+├── docs/plan.md
+├── docs/notes.md                  # running record, updated every session
 ├── worker/
 │   ├── wrangler.jsonc
 │   ├── package.json
@@ -190,7 +193,7 @@ Every phase ends with a **working copy**: something the user can use for real th
 **Gate:**
 - Short English dictation returns in about one second end to end.
 - The user tests their own voice in English, Kannada and mixed speech.
-- Decision recorded in `NOTES.md`: is Whisper good enough for Kannada, or does Scribe move forward into Phase 1?
+- Decision recorded in `docs/notes.md`: is Whisper good enough for Kannada, or does Scribe move forward into Phase 1?
 - Requests without the token are rejected.
 
 ### Phase 1 — Mac app (daily driver)
@@ -328,7 +331,7 @@ Not yet verified, check in the relevant phase:
 
 ---
 
-## 13. NOTES.md template
+## 13. docs/notes.md template
 
 ```
 # Maatu — running record

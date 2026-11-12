@@ -1,0 +1,71 @@
+name: Release
+# Push a tag such as v0.7.0 to build the apps and attach them to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      # No signing identity on the runner, so the app is ad-hoc signed: see the release notes for opening it.
+      - run: mac/build.sh
+      - run: cd mac/build && ditto -c -k --keepParent Maatu.app "Maatu-${GITHUB_REF_NAME}-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: mac/build/Maatu-*-mac.zip
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MAATU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MAATU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MAATU_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            MAATU_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "Maatu-${GITHUB_REF_NAME}-android.apk"
+          else
+            # No signing key configured yet: publish the debug build, which installs but cannot update a signed one.
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "Maatu-${GITHUB_REF_NAME}-android-debug.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: android/Maatu-*.apk
+
+  release:
+    needs: [mac, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Maatu-* --repo "$GITHUB_REPOSITORY" --generate-notes --notes "$(cat <<'NOTES'
+          **Mac:** unzip, move Maatu.app to Applications, then right-click it › Open the first time (the build is not notarised). Allow Microphone and Accessibility when asked.
+
+          **Android:** download the APK on the phone and open it; allow installing from your browser when asked.
+
+          Both apps need your own gateway first: see the README's quick start.
+          NOTES
+          )"

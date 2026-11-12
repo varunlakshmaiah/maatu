@@ -12,7 +12,7 @@ Two native clients with separate design languages: a macOS menu bar app (SwiftUI
 
 ## Users
 
-One person: the developer, who dictates in English, Kannada and a mix of both, on a MacBook and an Android phone (a Realme RMX3851). They write code, chat in messaging apps, email, and take notes. They previously used Wispr Flow and want Maatu to replace it and Superwhisper.
+One person: the developer, who dictates in English, Kannada and a mix of both, on a MacBook and an Android phone. They write code, chat in messaging apps, email, and take notes. They previously used Wispr Flow and want Maatu to replace it and Superwhisper.
 
 ## Product Purpose
 
@@ -45,7 +45,7 @@ Private by construction and owned end to end: audio is never stored anywhere, th
 
 ## Evidence on Hand
 
-- No screenshots, testimonials, users or metrics beyond the developer's own use. Measured latencies are in NOTES.md.
+- No screenshots, testimonials, users or metrics beyond the developer's own use. Measured latencies are in docs/notes.md.
 - Nothing may claim speed, accuracy or user numbers the notes do not support.
 
 ## Product Principles
