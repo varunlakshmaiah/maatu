@@ -35,5 +35,5 @@ android {
 
 dependencies {
     // Material 3 components and theming: the only dependency. Brings AndroidX core and AppCompat with it.
-    implementation("com.google.android.material:material:1.12.0")
+    implementation("com.google.android.material:material:1.14.0")
 }
