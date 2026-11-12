@@ -320,7 +320,7 @@ describe("modes, styles, context and settings", () => {
     (env as any).GROQ_API_KEY = "gk";
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "from groq", language: "English" }));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await (await call(api("PUT", "/settings", { providers_en: "groq,cloudflare" }))).json()).toMatchObject({ providers_en: "groq,cloudflare", style_email: "formal" });
+    expect(await (await call(api("PUT", "/settings", { providers_en: "groq,cloudflare" }))).json()).toMatchObject({ providers_en: "groq,cloudflare", style_email: "formal", keys: { cloudflare: true, groq: true, elevenlabs: false } });
     expect(await (await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }))).json()).toMatchObject({ raw: "from groq", provider: "groq", language: "en" });
     expect(run).not.toHaveBeenCalled();
   });

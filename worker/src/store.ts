@@ -327,7 +327,9 @@ async function settingsRoute(request: Request, env: Env): Promise<Response> {
   } else if (request.method !== "GET") {
     return fail(405, "method not allowed");
   }
-  return json((await loadContext(env, null, null)).settings);
+  // Which providers have their key set, so clients can say what is usable. Never the keys themselves.
+  const keys = { cloudflare: true, groq: !!env.GROQ_API_KEY, elevenlabs: !!env.ELEVENLABS_API_KEY, openai: !!env.OPENAI_API_KEY, gemini: !!env.GEMINI_API_KEY, anthropic: !!env.ANTHROPIC_API_KEY };
+  return json({ ...(await loadContext(env, null, null)).settings, keys });
 }
 
 // GET /history?limit=N&q=text, DELETE /history/:id, DELETE /history (everything), POST /history/:id/reprocess { mode_id?, cleanup? }

@@ -921,35 +921,77 @@ private let syncedKeys = [
 
 private final class GatewayState: ObservableObject {
     @Published var values: [String: String] = [:]
+    @Published var keys: [String: Bool] = [:]
+    @Published var loaded = false
     @Published var error: String?
     @Published var saved: String?
+    @Published var otherModel = false
+    var pending: [String: String] = [:]
+    var saveTask: Task<Void, Never>?
 }
 
-/// Settings that live on the gateway and so apply to every device.
+/// A provider the gateway can call, and the Worker secret it needs (nil when it needs none).
+private struct Provider {
+    let id: String
+    let name: String
+    let about: String
+    let secret: String?
+    var models: [String] = []
+}
+
+private let speechProviders = [
+    Provider(id: "cloudflare", name: "Cloudflare Whisper", about: "Free, runs on your Worker", secret: nil),
+    Provider(id: "groq", name: "Groq Whisper", about: "The quickest to answer", secret: "GROQ_API_KEY"),
+    Provider(id: "elevenlabs", name: "ElevenLabs Scribe", about: "Recommended for Kannada", secret: "ELEVENLABS_API_KEY"),
+]
+
+// shortcut: suggested model names are typed in by hand; "Other…" covers anything newer.
+private let cleanupHosts = [
+    Provider(id: "cloudflare", name: "Cloudflare Workers AI", about: "Free", secret: nil,
+             models: ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"]),
+    Provider(id: "anthropic", name: "Claude", about: "", secret: "ANTHROPIC_API_KEY", models: ["claude-haiku-5-5", "claude-sonnet-5-5"]),
+    Provider(id: "openai", name: "OpenAI", about: "", secret: "OPENAI_API_KEY", models: ["gpt-4.1-mini", "gpt-4.1"]),
+    Provider(id: "gemini", name: "Gemini", about: "", secret: "GEMINI_API_KEY", models: ["gemini-2.5-flash", "gemini-2.5-pro"]),
+    Provider(id: "groq", name: "Groq", about: "", secret: "GROQ_API_KEY", models: ["llama-3.3-70b-versatile"]),
+]
+
+/// Settings that live on the gateway and so apply to every device. Each change saves itself.
 private struct GatewayScreen: View {
     @StateObject private var state = GatewayState()
 
-    private func binding(_ key: String) -> Binding<String> {
-        Binding(get: { state.values[key] ?? "" }, set: { state.values[key] = $0; state.saved = nil })
+    var body: some View {
+        Group {
+            if state.loaded {
+                form
+            } else if let error = state.error {
+                EmptyState(symbol: "server.rack", title: "Can't reach your gateway", message: error)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle("Gateway")
+        .toolbar {
+            ToolbarItem {
+                if let saved = state.saved { Label(saved, systemImage: "checkmark").labelStyle(.titleAndIcon).foregroundStyle(Ink.secondary) }
+            }
+        }
+        .task {
+            attempt($state.error) { gateway in
+                let object = try await gateway.object("GET", "settings")
+                state.keys = object["keys"] as? [String: Bool] ?? [:]
+                state.values = object.compactMapValues { $0 as? String }
+                state.loaded = true
+            }
+        }
     }
 
-    var body: some View {
+    private var form: some View {
         PaperForm {
+            SpeechOrder(title: "English and auto-detect", order: list("providers_en"), keys: state.keys) { save("providers_en", $0.joined(separator: ",")) }
+            SpeechOrder(title: "Kannada and mixed", order: list("providers_kn"), keys: state.keys) { save("providers_kn", $0.joined(separator: ",")) }
+            cleanup
             Section {
-                TextField("English and auto", text: binding("providers_en"), prompt: Text("cloudflare,groq"))
-                TextField("Kannada and mixed", text: binding("providers_kn"), prompt: Text("elevenlabs,cloudflare"))
-            } header: {
-                Text("Speech, tried in order")
-            } footer: {
-                Note("cloudflare needs nothing. groq and elevenlabs need their key as a Worker secret (GROQ_API_KEY, ELEVENLABS_API_KEY) and are skipped without it. The next in the list takes over when one fails.")
-            }
-            Section {
-                TextField("Cleanup model", text: binding("cleanup_model"), prompt: Text("@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
-            } footer: {
-                Note("A Workers AI id, or anthropic:, openai:, gemini: or groq: and a model name, with that provider's key set as a Worker secret.")
-            }
-            Section {
-                TextEditor(text: binding("voice_samples"))
+                TextEditor(text: Binding(get: { state.values["voice_samples"] ?? "" }, set: { save("voice_samples", $0) }))
                     .frame(minHeight: 80)
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
@@ -959,51 +1001,222 @@ private struct GatewayScreen: View {
                 Note("Paste a few messages you wrote. Cleanup copies their phrasing and punctuation habits, never their content.")
             }
             Section("History") {
-                Picker("Keep history", selection: binding("retention_days")) {
+                Picker("Keep history", selection: Binding(get: { state.values["retention_days"] ?? "0" }, set: { save("retention_days", $0) })) {
                     Text("Forever").tag("0"); Text("1 week").tag("7"); Text("1 month").tag("30"); Text("3 months").tag("90"); Text("1 year").tag("365")
                 }
             }
-            Section {
-                HStack {
-                    Button("Save these settings") {
-                        attempt($state.error) { gateway in
-                            state.values = (try await gateway.object("PUT", "settings", body: state.values)).compactMapValues { $0 as? String }
-                            state.saved = "Saved for every device"
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    if let saved = state.saved { Label(saved, systemImage: "checkmark").foregroundStyle(Ink.tint) }
-                    Spacer()
-                }
-                ErrorLine(text: state.error)
-            }
-            Section {
-                HStack {
-                    Button("Save this Mac's preferences") {
-                        let prefs = Dictionary(uniqueKeysWithValues: syncedKeys.compactMap { key in UserDefaults.standard.object(forKey: key).map { (key, "\($0)") } })
-                        let json = (try? JSONSerialization.data(withJSONObject: prefs)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-                        attempt($state.error) { _ = try await $0.object("PUT", "settings", body: ["client_prefs": json]); state.saved = "Preferences saved" }
-                    }
-                    Button("Load them here") {
-                        guard let data = state.values["client_prefs"]?.data(using: .utf8),
-                              let prefs = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] else { return }
-                        for (key, value) in prefs where syncedKeys.contains(key) {
-                            // Stored as text; put back as the type each preference had.
-                            if let number = Int(value) { UserDefaults.standard.set(number, forKey: key) } else { UserDefaults.standard.set(value, forKey: key) }
-                        }
-                        state.saved = "Preferences loaded"
-                    }
-                    .disabled(state.values["client_prefs"]?.isEmpty ?? true)
-                }
-            } header: {
-                Text("Another Mac")
-            } footer: {
-                Note("Keys, languages, cleanup and the other choices in Settings. The token is never included.")
-            }
-        }
-        .navigationTitle("Gateway")
-        .task {
-            attempt($state.error) { state.values = (try await $0.object("GET", "settings")).compactMapValues { $0 as? String } }
+            anotherMac
+            if let error = state.error { Section { ErrorLine(text: error) } }
         }
     }
+
+    // MARK: Cleanup
+
+    /// The stored value is "" (the built-in default), a Workers AI id, or "host:model".
+    private var model: (host: String, name: String) {
+        let value = state.values["cleanup_model"] ?? ""
+        if value.isEmpty { return ("cloudflare", cleanupHosts[0].models[0]) }
+        if value.hasPrefix("@cf/") { return ("cloudflare", value) }
+        let parts = value.split(separator: ":", maxSplits: 1).map(String.init)
+        return parts.count == 2 ? (parts[0], parts[1]) : ("cloudflare", value)
+    }
+
+    private func setModel(host: String, name: String) {
+        let value = host == "cloudflare" ? (name == cleanupHosts[0].models[0] ? "" : name) : "\(host):\(name)"
+        save("cleanup_model", value, now: true)
+    }
+
+    private var cleanup: some View {
+        let current = model
+        let host = cleanupHosts.first { $0.id == current.host } ?? cleanupHosts[0]
+        let names = host.models.contains(current.name) ? host.models : host.models + [current.name]
+        return Section {
+            Picker("Provider", selection: Binding(get: { host.id }, set: { id in
+                state.otherModel = false
+                if let next = cleanupHosts.first(where: { $0.id == id }) { setModel(host: next.id, name: next.models[0]) }
+            })) {
+                ForEach(cleanupHosts, id: \.id) { option in
+                    Text(option.secret == nil ? "\(option.name) · \(option.about)" : option.name).tag(option.id)
+                }
+            }
+            Picker("Model", selection: Binding(get: { state.otherModel ? "" : current.name }, set: { name in
+                state.otherModel = name.isEmpty
+                if !name.isEmpty { setModel(host: host.id, name: name) }
+            })) {
+                ForEach(names, id: \.self) { Text($0).tag($0) }
+                Divider()
+                Text("Other…").tag("")
+            }
+            if state.otherModel {
+                ModelField(host: host.id) { setModel(host: host.id, name: $0); state.otherModel = false }
+            }
+            if let secret = host.secret, !state.keys.isEmpty, state.keys[host.id] != true {
+                KeyNeeded(secret: secret, consequence: "Until it is set, cleanup falls back to the words as spoken.")
+            }
+        } header: {
+            Text("Cleanup")
+        } footer: {
+            Note("Turns what you said into finished text: punctuation, fillers removed, your tone. A mode can pick its own model.")
+        }
+    }
+
+    // MARK: Another Mac
+
+    private var anotherMac: some View {
+        Section {
+            HStack {
+                Button("Save this Mac's preferences") {
+                    let prefs = Dictionary(uniqueKeysWithValues: syncedKeys.compactMap { key in UserDefaults.standard.object(forKey: key).map { (key, "\($0)") } })
+                    let json = (try? JSONSerialization.data(withJSONObject: prefs)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+                    save("client_prefs", json, now: true)
+                }
+                Button("Load them here") {
+                    guard let data = state.values["client_prefs"]?.data(using: .utf8),
+                          let prefs = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] else { return }
+                    for (key, value) in prefs where syncedKeys.contains(key) {
+                        // Stored as text; put back as the type each preference had.
+                        if let number = Int(value) { UserDefaults.standard.set(number, forKey: key) } else { UserDefaults.standard.set(value, forKey: key) }
+                    }
+                    state.saved = "Preferences loaded"
+                }
+                .disabled(state.values["client_prefs"]?.isEmpty ?? true)
+            }
+        } header: {
+            Text("Another Mac")
+        } footer: {
+            Note("Keys, languages, cleanup and the other choices in Settings. The token is never included.")
+        }
+    }
+
+    // MARK: Saving
+
+    private func list(_ key: String) -> [String] {
+        (state.values[key] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Choices save at once; typing waits until it pauses.
+    private func save(_ key: String, _ value: String, now: Bool = false) {
+        state.values[key] = value
+        state.pending[key] = value
+        state.saved = nil
+        state.saveTask?.cancel()
+        state.saveTask = Task { @MainActor in
+            if !now { try? await Task.sleep(for: .milliseconds(700)) }
+            guard !Task.isCancelled else { return }
+            let changes = state.pending
+            state.pending = [:]
+            attempt($state.error) { gateway in
+                _ = try await gateway.object("PUT", "settings", body: changes)
+                state.saved = "Saved for every device"
+            }
+        }
+    }
+}
+
+/// One language's speech providers: the ones in use, numbered in the order they are tried, then the rest.
+private struct SpeechOrder: View {
+    let title: String
+    let order: [String]
+    let keys: [String: Bool]
+    let change: ([String]) -> Void
+
+    var body: some View {
+        Section {
+            ForEach(order + speechProviders.map(\.id).filter { !order.contains($0) }, id: \.self) { id in
+                if let provider = speechProviders.first(where: { $0.id == id }) { row(provider) }
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            Note("Tried from the top. When one fails or has no key, the next takes over.")
+        }
+    }
+
+    private func row(_ provider: Provider) -> some View {
+        let position = order.firstIndex(of: provider.id)
+        // An older gateway sends no key list: say nothing rather than guess.
+        let ready = provider.secret == nil || keys.isEmpty || keys[provider.id] == true
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Text(position.map { "\($0 + 1)" } ?? "")
+                    .font(.callout.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(position == nil ? Ink.secondary : Ink.paper)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(position == nil ? Color.clear : Ink.tint))
+                    .overlay(Circle().strokeBorder(position == nil ? Ink.rule : Color.clear, lineWidth: 1.5))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.name).foregroundStyle(position == nil ? Ink.secondary : Ink.text)
+                    Text(provider.about).font(.caption).foregroundStyle(Ink.secondary)
+                }
+                Spacer()
+                if let position, order.count > 1 {
+                    ControlGroup {
+                        Button { move(position, by: -1) } label: { Image(systemName: "chevron.up") }
+                            .disabled(position == 0).help("Try earlier")
+                        Button { move(position, by: 1) } label: { Image(systemName: "chevron.down") }
+                            .disabled(position == order.count - 1).help("Try later")
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                }
+                Toggle("Use \(provider.name)", isOn: Binding(get: { position != nil }, set: { on in
+                    change(on ? order + [provider.id] : order.filter { $0 != provider.id })
+                }))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+                // At least one provider must stay on, or nothing could hear you.
+                .disabled(position != nil && order.count == 1)
+            }
+            if !ready, position != nil, let secret = provider.secret {
+                KeyNeeded(secret: secret, consequence: "Skipped until it is set.").padding(.leading, 34)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(position.map { "\(provider.name), tried \($0 + 1)\($0 == 0 ? "st" : $0 == 1 ? "nd" : "rd")" } ?? "\(provider.name), not used")
+    }
+
+    private func move(_ index: Int, by offset: Int) {
+        var next = order
+        next.swapAt(index, index + offset)
+        change(next)
+    }
+}
+
+/// A provider that needs a Worker secret it does not have, and the one command that sets it.
+private struct KeyNeeded: View {
+    let secret: String
+    let consequence: String
+    @StateObject private var copied = HoverState()
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "key").foregroundStyle(Ink.secondary).accessibilityHidden(true)
+            Text("Needs \(secret) on your gateway. \(consequence)").font(.caption).foregroundStyle(Ink.secondary)
+            Spacer(minLength: 8)
+            Button(copied.inside ? "Copied" : "Copy command") {
+                copyToClipboard("npx wrangler secret put \(secret)")
+                copied.inside = true
+            }
+            .controlSize(.small)
+            .help("npx wrangler secret put \(secret) — run it in the worker folder, then paste the key")
+        }
+    }
+}
+
+/// A model name the suggestions don't list, saved when Return is pressed.
+private struct ModelField: View {
+    let host: String
+    let commit: (String) -> Void
+    @StateObject private var text = TextState()
+
+    var body: some View {
+        TextField("Model name", text: $text.value, prompt: Text(host == "cloudflare" ? "@cf/…" : "model id"))
+            .onSubmit { if !text.value.trimmingCharacters(in: .whitespaces).isEmpty { commit(text.value.trimmingCharacters(in: .whitespaces)) } }
+    }
+}
+
+private final class TextState: ObservableObject {
+    @Published var value = ""
 }
