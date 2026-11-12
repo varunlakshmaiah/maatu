@@ -15,6 +15,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Maatu" "$app/Contents/MacOS/Maatu"
 # Resource bundles of the Swift package dependencies.
 find "$bin" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$app/Contents/Resources/" \;
+# Translations (see strings.sh).
+find Localizations -maxdepth 1 -name '*.lproj' -exec cp -R {} "$app/Contents/Resources/" \; 2>/dev/null || true
 
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -23,6 +25,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <dict>
   <key>CFBundleIdentifier</key><string>app.maatu</string>
   <key>CFBundleName</key><string>Maatu</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>Maatu</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.6.0</string>

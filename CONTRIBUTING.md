@@ -23,6 +23,13 @@ Thank you for helping. Maatu is a spare-time project, so replies may be slow, bu
 - Gateway changes need a test in `worker/test/`.
 - The Mac app must build with `mac/build.sh` (no Xcode project) and the Android app with `./gradlew assembleDebug lintDebug`. CI checks all three on every pull request.
 - Good first issues are labelled `good first issue`.
+- New text in the apps goes in resources, not code: `getString(R.string.…)` on Android, and a literal or `LocalizedStringKey` on the Mac (run `mac/strings.sh` to refresh the English list).
+
+## Translating
+
+- **Android:** copy `android/app/src/main/res/values/strings.xml` to `values-<language>/strings.xml` (for example `values-kn`) and translate the text between the tags. Keep `%1$s` and `%1$d` placeholders. Android uses it when the phone's language matches.
+- **Mac:** copy `mac/Localizations/en.lproj` to `<language>.lproj` (for example `kn.lproj`) and translate the right-hand side of each line. Keep `%@` and `%lld`. `mac/build.sh` puts it in the app; macOS uses it when the Mac's language, or Maatu's own language in System Settings › General › Language & Region, matches.
+- Leave product names (Maatu, Cloudflare, Groq, ElevenLabs) as they are.
 
 ## Releases
 

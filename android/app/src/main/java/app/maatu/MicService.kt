@@ -20,9 +20,9 @@ class MicService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Dictation", NotificationManager.IMPORTANCE_MIN))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.dictation), NotificationManager.IMPORTANCE_MIN))
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Maatu dictation is ready")
+            .setContentTitle(getString(R.string.maatu_dictation_is_ready))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
             .build()

@@ -178,13 +178,13 @@ struct Pill: View {
         }
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch state {
         case .listening: dictation.handsFree ? "Listening, hands-free" : "Listening"
         case .writing: "Writing"
         case .delivered(let app, _): "Sent to \(app)"
         case .held: "Not sent"
-        case .note(let text): text
+        case .note(let text): "\(text)"
         }
     }
 

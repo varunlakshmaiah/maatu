@@ -40,7 +40,7 @@ object OnDevice {
     /** Transcribes 16 kHz mono 16-bit PCM recorded by [Recorder]. Calls [done] once, on the main thread. */
     fun transcribe(context: Context, pcm: ByteArray, language: String, done: (Result<String>) -> Unit) {
         if (!supported(context) || Build.VERSION.SDK_INT < 33) {
-            return done(Result.failure(IOException("Offline speech needs Android 13 or later with on-device recognition")))
+            return done(Result.failure(IOException(context.getString(R.string.offline_speech_needs_android_13))))
         }
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         val (source, sink) = ParcelFileDescriptor.createPipe()
@@ -55,7 +55,7 @@ object OnDevice {
             runCatching { source.close() }
             done(result)
         }
-        giveUp = Runnable { finish(Result.failure(IOException("Offline speech took too long"))) }
+        giveUp = Runnable { finish(Result.failure(IOException(context.getString(R.string.offline_speech_took_too_long)))) }
 
         recognizer.setRecognitionListener(object : RecognitionListener {
             private fun take(results: Bundle) {
@@ -72,8 +72,8 @@ object OnDevice {
                     // Silence is not a failure: there was nothing to write.
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> finish(Result.success(parts.joinToString(" ")))
                     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                        finish(Result.failure(IOException("This language is not downloaded for offline speech. Download it in Maatu › Settings")))
-                    else -> finish(Result.failure(IOException("Offline speech failed (error $error)")))
+                        finish(Result.failure(IOException(context.getString(R.string.this_language_is_not_downloaded))))
+                    else -> finish(Result.failure(IOException(context.getString(R.string.offline_speech_failed_error, error))))
                 }
             }
             override fun onReadyForSpeech(params: Bundle?) {}

@@ -8,22 +8,25 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
+/** No network, or the gateway's address does not resolve: offline speech can take over. */
+class OfflineException(context: Context) : IOException(context.getString(R.string.offline_unreachable))
+
 /** Client for the Maatu Worker. Call off the main thread. */
 object Gateway {
     /** GET a JSON route, such as "history?limit=50". Returns the response body. */
     fun get(context: Context, path: String): String {
         val endpoint = Prefs.endpoint(context)
         val token = Prefs.token(context)
-        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException("Set the endpoint and token first")
+        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException(context.getString(R.string.set_the_endpoint_and_token))
         val connection = URL("$endpoint/$path").openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 20_000
             connection.setRequestProperty("Authorization", "Bearer $token")
-            if (connection.responseCode >= 300) throw IOException("Gateway error ${connection.responseCode}")
+            if (connection.responseCode >= 300) throw IOException(context.getString(R.string.gateway_error, connection.responseCode))
             return connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: java.net.UnknownHostException) {
-            throw IOException("Offline: the gateway is unreachable")
+            throw OfflineException(context)
         } finally {
             connection.disconnect()
         }
@@ -33,7 +36,7 @@ object Gateway {
     fun put(context: Context, path: String, body: JSONObject): String {
         val endpoint = Prefs.endpoint(context)
         val token = Prefs.token(context)
-        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException("Set the endpoint and token first")
+        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException(context.getString(R.string.set_the_endpoint_and_token))
         val connection = URL("$endpoint/$path").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "PUT"
@@ -45,10 +48,10 @@ object Gateway {
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
             val status = connection.responseCode
             val text = (if (status < 300) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            if (status >= 300) throw IOException(runCatching { JSONObject(text).optString("error") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "Gateway error $status")
+            if (status >= 300) throw IOException(runCatching { JSONObject(text).optString("error") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.gateway_error, status))
             return text
         } catch (e: java.net.UnknownHostException) {
-            throw IOException("Offline: the gateway is unreachable")
+            throw OfflineException(context)
         } finally {
             connection.disconnect()
         }
@@ -58,7 +61,7 @@ object Gateway {
     fun dictate(context: Context, wav: ByteArray, fields: Map<String, String>): String {
         val endpoint = Prefs.endpoint(context)
         val token = Prefs.token(context)
-        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException("Open Maatu and set the endpoint and token")
+        if (!endpoint.startsWith("https://") || token.isEmpty()) throw IOException(context.getString(R.string.open_maatu_and_set_the))
 
         val boundary = "maatu-${UUID.randomUUID()}"
         val body = ByteArrayOutputStream()
@@ -83,12 +86,12 @@ object Gateway {
             val status = connection.responseCode
             val stream = if (status < 300) connection.inputStream else connection.errorStream
             val json = runCatching { JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "") }.getOrNull()
-            if (status >= 300) throw IOException("Gateway error $status: ${json?.optString("error") ?: "request failed"}")
-            return json?.optString("text") ?: throw IOException("Gateway sent an unreadable reply")
+            if (status >= 300) throw IOException(context.getString(R.string.gateway_error_detail, status, json?.optString("error") ?: context.getString(R.string.request_failed)))
+            return json?.optString("text") ?: throw IOException(context.getString(R.string.gateway_sent_an_unreadable_reply))
         } catch (e: java.net.UnknownHostException) {
-            throw IOException("Offline: the gateway is unreachable")
+            throw OfflineException(context)
         } catch (e: java.net.SocketTimeoutException) {
-            throw IOException("The gateway timed out")
+            throw IOException(context.getString(R.string.the_gateway_timed_out))
         } finally {
             connection.disconnect()
         }

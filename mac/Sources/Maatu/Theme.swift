@@ -152,8 +152,8 @@ struct PaperForm<Content: View>: View {
 
 /// Small print below a control: what it does, in the product's own words.
 struct Note: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
 
     var body: some View {
         // No fixedSize here: inside a split view's detail column it reports a one-word-wide height and inflates the window.

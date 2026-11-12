@@ -122,7 +122,7 @@ struct WelcomeView: View {
 /// A numbered setup step: its number becomes a check when done, and its controls fold away.
 private struct Step<Content: View>: View {
     let number: Int
-    let title: String
+    let title: LocalizedStringKey
     let done: Bool
     var last = false
     @ViewBuilder let content: Content

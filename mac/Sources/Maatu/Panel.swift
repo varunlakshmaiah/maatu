@@ -209,7 +209,7 @@ private struct LastDelivery: View {
 
 /// A row in the panel's footer that behaves like a menu item: full width, highlighted under the pointer.
 private struct PanelAction: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     let shortcut: String?
     let action: () -> Void

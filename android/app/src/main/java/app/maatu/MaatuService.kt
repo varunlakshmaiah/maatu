@@ -171,7 +171,7 @@ class MaatuService : AccessibilityService() {
             State.RECORDING -> {
                 recorder.stop()
                 setState(State.IDLE)
-                toast("Cancelled")
+                toast(getString(R.string.cancelled))
             }
             State.FAILED -> {
                 lastRequest = null
@@ -183,7 +183,7 @@ class MaatuService : AccessibilityService() {
 
     private fun startRecording() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            return toast("Open Maatu and allow the microphone")
+            return toast(getString(R.string.open_maatu_and_allow_the))
         }
         val field = focusedField()
         selectedText = selectionOf(field)
@@ -198,7 +198,7 @@ class MaatuService : AccessibilityService() {
             bubble?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             setState(State.RECORDING)
         } catch (e: Exception) {
-            toast("${e.message}. Open Maatu once to re-enable the microphone.")
+            toast(getString(R.string.microphone_blocked))
         }
     }
 
@@ -235,7 +235,7 @@ class MaatuService : AccessibilityService() {
             val result = runCatching { Gateway.dictate(this, wav, fields) }
             main.post {
                 // No network: the phone's own recognizer takes over, without cleanup.
-                val offline = result.exceptionOrNull()?.message?.startsWith("Offline") == true
+                val offline = result.exceptionOrNull() is OfflineException
                 if (offline && OnDevice.supported(this) && fields["mode"] != "command") transcribeHere(wav, fields) else finish(result)
             }
         }
@@ -243,7 +243,7 @@ class MaatuService : AccessibilityService() {
 
     /** Speech to text on the phone. The audio never leaves it; there is no cleanup and no history. */
     private fun transcribeHere(wav: ByteArray, fields: Map<String, String>) {
-        if (fields["mode"] == "command") return finish(Result.failure(java.io.IOException("Editing selected text needs the gateway; turn off private mode")))
+        if (fields["mode"] == "command") return finish(Result.failure(java.io.IOException(getString(R.string.editing_selected_text_needs_the))))
         // Recorder.stop() returns a WAV: the recognizer wants the samples after its 44-byte header.
         OnDevice.transcribe(this, wav.copyOfRange(44, wav.size), fields["language"] ?: "auto") { finish(it) }
     }
@@ -259,7 +259,7 @@ class MaatuService : AccessibilityService() {
         }.onFailure {
             // Keep the audio: tapping the bubble sends it again.
             setState(State.FAILED)
-            toast("${it.message ?: "Dictation failed"}. Tap the bubble to retry, hold it to discard.")
+            toast(getString(R.string.dictation_held, it.message ?: getString(R.string.dictation_failed)))
         }
     }
 
@@ -284,21 +284,21 @@ class MaatuService : AccessibilityService() {
         }
         // Fallback: clipboard, pasted for the user when the field allows it.
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Maatu", text))
-        if (field?.performAction(AccessibilityNodeInfo.ACTION_PASTE) != true) toast("Copied. Paste it where you need it.")
+        if (field?.performAction(AccessibilityNodeInfo.ACTION_PASTE) != true) toast(getString(R.string.copied_paste_it_where_you))
     }
 
     /** Shows the postmark for the app the text reached, and remembers it for the home screen. */
     private fun stamp(text: String) {
         val app = targetApp?.let { packageName ->
             runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() }.getOrNull()
-        } ?: "the app"
+        } ?: getString(R.string.the_app)
         val now = System.currentTimeMillis()
         Prefs.setLastDelivery(this, Prefs.Delivery(text, app, now))
         bubble?.deliveredTo = app
         bubble?.deliveredAt = java.util.Date(now)
         delivered = true
         render()
-        bubble?.announceForAccessibility("Sent to $app")
+        bubble?.announceForAccessibility(getString(R.string.sent_to_app, app))
         main.postDelayed({
             delivered = false
             render()
@@ -332,17 +332,17 @@ class MaatuService : AccessibilityService() {
             else -> BubbleView.State.READY
         }
         view.contentDescription = when (view.state) {
-            BubbleView.State.READY -> "Dictate, in ${languageName(language)}. Long press to change language. Drag to move."
-            BubbleView.State.EDIT -> "Speak an edit for the selected text"
-            BubbleView.State.LISTENING -> "Listening. Tap to send, long press to cancel."
-            BubbleView.State.WRITING -> "Writing"
-            BubbleView.State.DELIVERED -> "Sent to ${view.deliveredTo}"
-            BubbleView.State.HELD -> "Not sent. Tap to retry, long press to discard."
+            BubbleView.State.READY -> getString(R.string.dictate_in_long_press_to, languageName(language))
+            BubbleView.State.EDIT -> getString(R.string.speak_an_edit_for_the)
+            BubbleView.State.LISTENING -> getString(R.string.listening_tap_to_send_long)
+            BubbleView.State.WRITING -> getString(R.string.writing)
+            BubbleView.State.DELIVERED -> getString(R.string.sent_to_app, view.deliveredTo)
+            BubbleView.State.HELD -> getString(R.string.not_sent_tap_to_retry)
         }
     }
 
     private fun languageName(code: String) =
-        mapOf("auto" to "any language", "en" to "English", "kn" to "Kannada", "mixed" to "Kannada and English").getOrElse(code) { code }
+        mapOf("auto" to getString(R.string.any_language), "en" to getString(R.string.english), "kn" to getString(R.string.kannada_name), "mixed" to getString(R.string.kannada_and_english)).getOrElse(code) { code }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }

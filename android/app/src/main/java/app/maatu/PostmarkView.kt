@@ -18,11 +18,11 @@ import java.util.Locale
  */
 class PostmarkView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     var destination = ""
-        set(value) { field = value; contentDescription = "Delivered to $value at ${time()}"; invalidate() }
+        set(value) { field = value; contentDescription = context.getString(R.string.delivered_to_at, value, time()); invalidate() }
     var caption = ""
         set(value) { field = value; invalidate() }
     var date: Date = Date()
-        set(value) { field = value; contentDescription = "Delivered to $destination at ${time()}"; invalidate() }
+        set(value) { field = value; contentDescription = context.getString(R.string.delivered_to_at, destination, time()); invalidate() }
     /** Rings only: the empty slot where a postmark will be, before anything has been delivered. */
     var blank = false
         set(value) { field = value; contentDescription = null; invalidate() }

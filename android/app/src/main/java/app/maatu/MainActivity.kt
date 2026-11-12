@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
 
         toolbar = MaterialToolbar(this).apply {
             setBackgroundColor(getColor(R.color.paper))
-            title = "ಮಾತು  Maatu"
+            title = getString(R.string.title_maatu)
             setTitleTextAppearance(context, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge)
         }
         content = FrameLayout(this)
@@ -130,36 +130,36 @@ class MainActivity : AppCompatActivity() {
 
     private fun homePage(): View = page {
         val missing = missingSteps()
-        add(statusLine(if (missing.isEmpty()) "Ready. Tap the bubble in any text field." else "A few steps before the bubble can type for you.", missing.isEmpty()))
+        add(statusLine(if (missing.isEmpty()) getString(R.string.ready_tap_the_bubble_in) else getString(R.string.a_few_steps_before_the), missing.isEmpty()))
         if (missing.isNotEmpty()) add(setupCard())
 
-        add(sectionTitle("Speak in"))
+        add(sectionTitle(getString(R.string.speak_in)))
         val languages = ChipGroup(this@MainActivity).apply {
             isSingleSelection = true
             isSelectionRequired = true
             val current = Prefs.language(this@MainActivity)
-            val options = listOf("auto" to "Auto", "en" to "English", "kn" to "ಕನ್ನಡ", "mixed" to "Mixed") +
+            val options = listOf("auto" to getString(R.string.auto), "en" to getString(R.string.english), "kn" to getString(R.string.kannada_native), "mixed" to getString(R.string.mixed)) +
                 (if (current !in Prefs.LANGUAGES) listOf(current to languageLabel(current)) else emptyList())
             for ((code, label) in options) {
                 addView(choiceChip(label, code == current) { Prefs.setLanguage(this@MainActivity, code) })
             }
         }
         add(languages)
-        add(caption("Long-press the bubble to switch between these without opening Maatu."))
+        add(caption(getString(R.string.long_press_the_bubble_to)))
 
-        add(sectionTitle("Mode"))
+        add(sectionTitle(getString(R.string.mode)))
         val modes = ChipGroup(this@MainActivity).apply { isSingleSelection = true; isSelectionRequired = true; isSingleLine = true }
-        modes.addView(choiceChip("Automatic", Prefs.modeId(this@MainActivity).isEmpty()) { Prefs.setModeId(this@MainActivity, "") })
+        modes.addView(choiceChip(getString(R.string.automatic), Prefs.modeId(this@MainActivity).isEmpty()) { Prefs.setModeId(this@MainActivity, "") })
         add(HorizontalScrollView(this@MainActivity).apply { isHorizontalScrollBarEnabled = false; addView(modes) })
         loadModes(modes)
 
-        add(sectionTitle("Try it"))
+        add(sectionTitle(getString(R.string.try_it)))
         add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
-            hint = "Tap here, then tap the bubble and speak"
+            hint = getString(R.string.tap_here_then_tap_the)
             addView(TextInputEditText(context).apply { minLines = 3; gravity = Gravity.TOP or Gravity.START })
         })
 
-        add(sectionTitle("Last dictation"))
+        add(sectionTitle(getString(R.string.last_dictation)))
         add(lastDelivery())
     }
 
@@ -172,14 +172,14 @@ class MainActivity : AppCompatActivity() {
         if (delivery == null) {
             postmark.color = getColor(R.color.rule)
             postmark.blank = true
-            text.addView(body("Your last dictation shows here with the app it went to."))
+            text.addView(body(getString(R.string.your_last_dictation_shows_here)))
         } else {
             postmark.destination = delivery.app
             postmark.date = Date(delivery.time)
             text.addView(body(delivery.text).apply { maxLines = 5 })
-            text.addView(caption("Sent to ${delivery.app} ${DateUtils.getRelativeTimeSpanString(delivery.time)}".replace(" 0 minutes ago", " just now")))
+            text.addView(caption(getString(R.string.sent_to_when, delivery.app, DateUtils.getRelativeTimeSpanString(delivery.time)).replace(" 0 minutes ago", " just now")))
             text.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                this.text = "Copy"
+                this.text = getString(R.string.copy)
                 setIconResource(R.drawable.ic_copy)
                 setOnClickListener { copy(delivery.text) }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() })
@@ -217,11 +217,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun stepRow(number: Int, step: Step, done: Boolean): View {
         val (title, detail, action) = when (step) {
-            Step.GATEWAY -> Triple("Connect your gateway", "The address and token of your own gateway.", "Connect")
-            Step.MICROPHONE -> Triple("Allow the microphone", "Maatu listens only while the bubble is red.", "Allow")
-            Step.OVERLAY -> Triple("Show over other apps", "So the bubble can float over the app you type in.", "Allow")
-            Step.ACCESSIBILITY -> Triple("Turn on Maatu in Accessibility", "This is how text reaches the field. If it is greyed out: App info › ⋮ › Allow restricted settings.", "Open")
-            Step.BATTERY -> Triple("Let it run in the background", "Stops Android from closing the bubble.", "Allow")
+            Step.GATEWAY -> Triple(getString(R.string.connect_your_gateway), getString(R.string.the_address_and_token_of), getString(R.string.connect))
+            Step.MICROPHONE -> Triple(getString(R.string.allow_the_microphone), getString(R.string.maatu_listens_only_while_the), getString(R.string.allow))
+            Step.OVERLAY -> Triple(getString(R.string.show_over_other_apps), getString(R.string.so_the_bubble_can_float), getString(R.string.allow))
+            Step.ACCESSIBILITY -> Triple(getString(R.string.turn_on_maatu_in_accessibility), getString(R.string.this_is_how_text_reaches), getString(R.string.open))
+            Step.BATTERY -> Triple(getString(R.string.let_it_run_in_the), getString(R.string.stops_android_from_closing_the), getString(R.string.allow))
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity() {
             imageTintList = ColorStateList.valueOf(getColor(R.color.on_tint))
             background = circle(getColor(R.color.tint))
             setPadding((5 * dp).toInt(), (5 * dp).toInt(), (5 * dp).toInt(), (5 * dp).toInt())
-            contentDescription = "Done"
+            contentDescription = getString(R.string.step_done)
         } else TextView(this).apply {
             text = number.toString()
             gravity = Gravity.CENTER
@@ -273,7 +273,7 @@ class MainActivity : AppCompatActivity() {
     // MARK: History
 
     private fun historyPage(): View = page {
-        val stats = caption("Loading…")
+        val stats = caption(getString(R.string.loading))
         add(stats)
         val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
         add(list)
@@ -284,12 +284,12 @@ class MainActivity : AppCompatActivity() {
                 week to (0 until rows.length()).map { rows.getJSONObject(it) }
             }
             runOnUiThread {
-                result.onFailure { stats.text = it.message ?: "Could not load history" }
+                result.onFailure { stats.text = it.message ?: getString(R.string.could_not_load_history) }
                 result.onSuccess { (week, rows) ->
-                    val speed = if (week.isNull("words_per_minute")) "" else " · ${week.optInt("words_per_minute")} words a minute"
-                    stats.text = "This week: ${week.optInt("dictations")} dictations · ${week.optInt("words")} words$speed"
+                    val speed = if (week.isNull("words_per_minute")) "" else getString(R.string.words_a_minute, week.optInt("words_per_minute"))
+                    stats.text = getString(R.string.this_week_stats, week.optInt("dictations"), week.optInt("words"), speed)
                     if (rows.isEmpty()) {
-                        list.addView(emptyState("Nothing dictated yet", "Tap the bubble in any text field and speak. Each dictation lands here with where it went."))
+                        list.addView(emptyState(getString(R.string.nothing_dictated_yet), getString(R.string.tap_the_bubble_in_any)))
                     }
                     var day = ""
                     for (row in rows) {
@@ -319,13 +319,13 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             foreground = getDrawable(android.R.drawable.list_selector_background)
-            contentDescription = "$text. $app, $language. Tap to copy."
+            contentDescription = getString(R.string.history_row_description, text, app, language)
             setOnClickListener { copy(text) }
         }
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         words.addView(body(text).apply { maxLines = 4 })
-        val device = if (row.optString("device") == "mac") " · from your Mac" else ""
-        words.addView(caption("$app · $language · ${row.optInt("words")} words$device"))
+        val device = if (row.optString("device") == "mac") getString(R.string.from_your_mac) else ""
+        words.addView(caption(getString(R.string.history_row_detail, app, language, row.optInt("words"), device)))
         item.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         item.addView(PostmarkView(this).apply {
             destination = app
@@ -343,76 +343,76 @@ class MainActivity : AppCompatActivity() {
     // MARK: Settings
 
     private fun settingsPage(): View = page {
-        add(sectionTitle("Gateway"))
-        val endpoint = field("Gateway address", Prefs.endpoint(this@MainActivity), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val token = field("Token", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+        add(sectionTitle(getString(R.string.gateway)))
+        val endpoint = field(getString(R.string.gateway_address), Prefs.endpoint(this@MainActivity), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val token = field(getString(R.string.token), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
             endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
-            if (Prefs.token(this@MainActivity).isNotEmpty()) helperText = "Saved. Leave empty to keep it."
+            if (Prefs.token(this@MainActivity).isNotEmpty()) helperText = getString(R.string.saved_leave_empty_to_keep)
         }
         add(endpoint)
         add(token)
         val result = caption("")
         add(MaterialButton(this@MainActivity).apply {
-            text = "Save and connect"
+            text = getString(R.string.save_and_connect)
             setOnClickListener {
                 Prefs.setEndpoint(this@MainActivity, endpoint.editText?.text.toString())
                 token.editText?.text?.toString()?.takeIf { it.isNotBlank() }?.let { Prefs.setToken(this@MainActivity, it) }
                 token.editText?.text?.clear()
-                result.text = "Connecting…"
+                result.text = getString(R.string.connecting)
                 thread {
                     val check = runCatching { JSONObject(Gateway.get(this@MainActivity, "stats")) }
                     runOnUiThread {
-                        result.text = check.fold({ "Connected." }, { it.message ?: "Could not connect" })
+                        result.text = check.fold({ getString(R.string.connected) }, { it.message ?: getString(R.string.could_not_connect) })
                         result.setTextColor(getColor(if (check.isSuccess) R.color.tint else R.color.held))
                     }
                 }
             }
         })
         add(result)
-        add(caption("Your own Cloudflare Worker. The token is encrypted with a key kept in this phone's keystore."))
-        add(linkRow("Providers and API keys", "Speech providers and their order, the cleanup model, and the keys they need") { openProviders(true) })
+        add(caption(getString(R.string.your_own_cloudflare_worker_the)))
+        add(linkRow(getString(R.string.providers_and_api_keys), getString(R.string.speech_providers_and_their_order)) { openProviders(true) })
 
-        add(sectionTitle("Private mode"))
+        add(sectionTitle(getString(R.string.private_mode)))
         val packLine = caption("")
-        val download = tonalButton().apply { text = "Download for offline"; visibility = View.GONE }
+        val download = tonalButton().apply { text = getString(R.string.download_for_offline); visibility = View.GONE }
         fun refreshPack() {
             val language = Prefs.language(this@MainActivity)
-            val name = if (language == "auto") "Your phone's language" else languageLabel(language)
+            val name = if (language == "auto") getString(R.string.your_phone_s_language) else languageLabel(language)
             OnDevice.pack(this@MainActivity, language) { pack ->
                 packLine.text = when (pack) {
-                    OnDevice.Pack.READY -> "$name works offline on this phone."
-                    OnDevice.Pack.DOWNLOADING -> "$name is downloading for offline use."
-                    OnDevice.Pack.AVAILABLE -> "$name is not downloaded for offline use yet."
+                    OnDevice.Pack.READY -> getString(R.string.works_offline_on_this_phone, name)
+                    OnDevice.Pack.DOWNLOADING -> getString(R.string.is_downloading_for_offline_use, name)
+                    OnDevice.Pack.AVAILABLE -> getString(R.string.is_not_downloaded_for_offline, name)
                     // Google's offline speech has English (India) and Hindi but no other Indian language.
-                    OnDevice.Pack.UNSUPPORTED -> if (OnDevice.supported(this@MainActivity)) "$name is not offered for offline speech by this phone. English and Hindi are; private mode on the Mac covers more."
-                        else "This phone cannot recognise speech offline. It needs Android 13 or later and Google's speech services."
+                    OnDevice.Pack.UNSUPPORTED -> if (OnDevice.supported(this@MainActivity)) getString(R.string.is_not_offered_for_offline, name)
+                        else getString(R.string.this_phone_cannot_recognise_speech)
                 }
                 download.visibility = if (pack == OnDevice.Pack.AVAILABLE) View.VISIBLE else View.GONE
             }
         }
         download.setOnClickListener {
             OnDevice.download(this@MainActivity, Prefs.language(this@MainActivity))
-            packLine.text = "Downloading. Android may ask you to confirm; it can take a minute."
+            packLine.text = getString(R.string.downloading_android_may_ask_you)
             download.visibility = View.GONE
         }
-        add(switchRow("Keep speech on this phone", "Turned into text by the phone itself. Nothing reaches your gateway: no cleanup and no history.", Prefs.privateMode(this@MainActivity)) {
+        add(switchRow(getString(R.string.keep_speech_on_this_phone), getString(R.string.turned_into_text_by_the), Prefs.privateMode(this@MainActivity)) {
             Prefs.setPrivateMode(this@MainActivity, it)
         })
         add(packLine)
         add(download.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() } })
-        add(caption("Without private mode, offline speech still takes over when the gateway cannot be reached. Editing selected text always needs the gateway."))
+        add(caption(getString(R.string.without_private_mode_offline_speech)))
         refreshPack()
 
-        add(sectionTitle("Writing"))
-        add(label("Cleanup"))
+        add(sectionTitle(getString(R.string.writing)))
+        add(label(getString(R.string.cleanup)))
         val cleanupNote = caption(cleanupText(Prefs.cleanup(this@MainActivity)))
-        add(toggleGroup(listOf("full" to "Full", "light" to "Light", "off" to "Off"), Prefs.cleanup(this@MainActivity)) {
+        add(toggleGroup(listOf("full" to getString(R.string.full), "light" to getString(R.string.light), "off" to getString(R.string.off)), Prefs.cleanup(this@MainActivity)) {
             Prefs.setCleanup(this@MainActivity, it)
             cleanupNote.text = cleanupText(it)
         })
         add(cleanupNote)
         add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
-            hint = "Language"
+            hint = getString(R.string.language)
             val codes = Prefs.ALL_LANGUAGES
             val view = MaterialAutoCompleteTextView(context).apply {
                 inputType = InputType.TYPE_NULL
@@ -426,80 +426,80 @@ class MainActivity : AppCompatActivity() {
             addView(view)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (16 * dp).toInt() }
         })
-        add(switchRow("Keep a text history", "Text only, on your gateway. Audio is never kept.", Prefs.historyOn(this@MainActivity)) { Prefs.setHistoryOn(this@MainActivity, it) })
+        add(switchRow(getString(R.string.keep_a_text_history), getString(R.string.text_only_on_your_gateway), Prefs.historyOn(this@MainActivity)) { Prefs.setHistoryOn(this@MainActivity, it) })
 
-        add(sectionTitle("Bubble"))
-        add(label("Size"))
-        add(toggleGroup(listOf("44" to "Small", "56" to "Medium", "72" to "Large"), Prefs.bubbleSize(this@MainActivity).toString()) {
+        add(sectionTitle(getString(R.string.bubble)))
+        add(label(getString(R.string.size)))
+        add(toggleGroup(listOf("44" to getString(R.string.small), "56" to getString(R.string.medium), "72" to getString(R.string.large)), Prefs.bubbleSize(this@MainActivity).toString()) {
             Prefs.setBubbleSize(this@MainActivity, it.toInt())
         })
-        val hidden = field("Hide in these apps", Prefs.hiddenApps(this@MainActivity), InputType.TYPE_CLASS_TEXT).apply {
-            helperText = "Package names, separated by commas. Payment apps are included."
+        val hidden = field(getString(R.string.hide_in_these_apps), Prefs.hiddenApps(this@MainActivity), InputType.TYPE_CLASS_TEXT).apply {
+            helperText = getString(R.string.package_names_separated_by_commas)
         }
         add(hidden)
         add(LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(tonalButton().apply {
-                text = "Save"
+                text = getString(R.string.save)
                 setOnClickListener {
                     Prefs.setHiddenApps(this@MainActivity, hidden.editText?.text.toString())
-                    snack("Saved")
+                    snack(getString(R.string.saved))
                 }
             })
             addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                text = if (System.currentTimeMillis() < Prefs.snoozedUntil(this@MainActivity)) "Show it again" else "Hide for an hour"
+                text = if (System.currentTimeMillis() < Prefs.snoozedUntil(this@MainActivity)) getString(R.string.show_it_again) else getString(R.string.hide_for_an_hour)
                 setOnClickListener {
                     val snoozed = System.currentTimeMillis() < Prefs.snoozedUntil(this@MainActivity)
                     Prefs.setSnoozedUntil(this@MainActivity, if (snoozed) 0 else System.currentTimeMillis() + 3_600_000)
-                    text = if (snoozed) "Hide for an hour" else "Show it again"
-                    snack(if (snoozed) "The bubble is back" else "Hidden for an hour")
+                    text = if (snoozed) getString(R.string.hide_for_an_hour) else getString(R.string.show_it_again)
+                    snack(if (snoozed) getString(R.string.the_bubble_is_back) else getString(R.string.hidden_for_an_hour))
                 }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * dp).toInt() })
         })
-        add(caption("Tap to start and again to send. Long-press while listening to cancel. Drag to move. Select text first to speak an edit."))
+        add(caption(getString(R.string.tap_to_start_and_again)))
 
-        add(sectionTitle("Permissions"))
+        add(sectionTitle(getString(R.string.permissions)))
         add(setupCard())
-        add(caption("After the phone restarts, open Maatu once so the bubble can use the microphone again."))
+        add(caption(getString(R.string.after_the_phone_restarts_open)))
     }
 
     // MARK: Providers
 
     private data class Provider(val id: String, val name: String, val about: String, val keyStatus: String = id, val models: List<String> = emptyList())
 
-    private val speechProviders = listOf(
-        Provider("cloudflare", "Cloudflare Whisper", "Free, runs on your Worker"),
-        Provider("groq", "Groq Whisper", "The quickest to answer"),
-        Provider("elevenlabs", "ElevenLabs Scribe", "Recommended for Kannada"),
-        Provider("openai", "OpenAI-compatible", "OpenAI, or any server with the same API", keyStatus = "openai_stt"),
+    private val speechProviders get() = listOf(
+        Provider("cloudflare", getString(R.string.cloudflare_whisper), getString(R.string.free_runs_on_your_worker)),
+        Provider("groq", getString(R.string.groq_whisper), getString(R.string.the_quickest_to_answer)),
+        Provider("elevenlabs", getString(R.string.elevenlabs_scribe), getString(R.string.recommended_for_kannada)),
+        Provider("openai", getString(R.string.openai_compatible), getString(R.string.openai_or_any_server_with), keyStatus = "openai_stt"),
     )
 
     // shortcut: suggested model names are typed in by hand; any other name can be typed into the field.
-    private val cleanupHosts = listOf(
-        Provider("cloudflare", "Cloudflare Workers AI · Free", "", models = listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast")),
-        Provider("anthropic", "Claude", "", models = listOf("claude-haiku-5-5", "claude-sonnet-5-5")),
-        Provider("openai", "OpenAI", "", models = listOf("gpt-4.1-mini", "gpt-4.1")),
-        Provider("gemini", "Gemini", "", models = listOf("gemini-2.5-flash", "gemini-2.5-pro")),
-        Provider("groq", "Groq", "", models = listOf("llama-3.3-70b-versatile")),
+    private val cleanupHosts get() = listOf(
+        Provider("cloudflare", getString(R.string.cloudflare_workers_ai_free), "", models = listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast")),
+        Provider("anthropic", getString(R.string.claude), "", models = listOf("claude-haiku-5-5", "claude-sonnet-5-5")),
+        Provider("openai", getString(R.string.openai), "", models = listOf("gpt-4.1-mini", "gpt-4.1")),
+        Provider("gemini", getString(R.string.gemini), "", models = listOf("gemini-2.5-flash", "gemini-2.5-pro")),
+        Provider("groq", getString(R.string.groq), "", models = listOf("llama-3.3-70b-versatile")),
     )
 
     /** Key name, where its status is reported, title, what it is used for. */
-    private val keyRows = listOf(
-        listOf("ELEVENLABS_API_KEY", "elevenlabs", "ElevenLabs", "Speech"),
-        listOf("GROQ_API_KEY", "groq", "Groq", "Speech and cleanup"),
-        listOf("OPENAI_API_KEY", "openai", "OpenAI", "Cleanup, and OpenAI speech when no speech key is set"),
-        listOf("GEMINI_API_KEY", "gemini", "Gemini", "Cleanup"),
-        listOf("ANTHROPIC_API_KEY", "anthropic", "Claude", "Cleanup"),
-        listOf("OPENAI_STT_KEY", "openai_stt", "OpenAI-compatible speech", "The server set below"),
+    private val keyRows get() = listOf(
+        listOf("ELEVENLABS_API_KEY", "elevenlabs", getString(R.string.elevenlabs), getString(R.string.speech)),
+        listOf("GROQ_API_KEY", "groq", getString(R.string.groq), getString(R.string.speech_and_cleanup)),
+        listOf("OPENAI_API_KEY", "openai", getString(R.string.openai), getString(R.string.cleanup_and_openai_speech_when)),
+        listOf("GEMINI_API_KEY", "gemini", getString(R.string.gemini), getString(R.string.cleanup)),
+        listOf("ANTHROPIC_API_KEY", "anthropic", getString(R.string.claude), getString(R.string.cleanup)),
+        listOf("OPENAI_STT_KEY", "openai_stt", getString(R.string.openai_compatible_speech), getString(R.string.the_server_set_below)),
     )
 
     private fun openProviders(open: Boolean, tab: Int = R.id.nav_settings) {
         providersOpen = open
         closeProviders.isEnabled = open
         if (open) remote = null
-        toolbar.title = if (open) "Providers and keys" else "ಮಾತು  Maatu"
+        toolbar.title = if (open) getString(R.string.providers_and_keys) else getString(R.string.title_maatu)
         toolbar.navigationIcon = if (open) getDrawable(R.drawable.ic_back) else null
-        toolbar.navigationContentDescription = if (open) "Back" else null
+        toolbar.navigationContentDescription = if (open) getString(R.string.back) else null
         toolbar.setNavigationOnClickListener { openProviders(false) }
         if (nav.selectedItemId != tab) nav.selectedItemId = tab else show(tab)
     }
@@ -508,19 +508,19 @@ class MainActivity : AppCompatActivity() {
     private fun providersPage(): View = page {
         val settings = remote
         if (settings == null) {
-            add(caption("Loading your gateway's settings…"))
+            add(caption(getString(R.string.loading_your_gateway_s_settings)))
             thread {
                 val result = runCatching { JSONObject(Gateway.get(this@MainActivity, "settings")) }
                 runOnUiThread {
                     if (!providersOpen) return@runOnUiThread
                     result.onSuccess { remote = it; refreshProviders() }
-                    result.onFailure { add(caption(it.message ?: "Could not reach the gateway").apply { setTextColor(getColor(R.color.held)) }) }
+                    result.onFailure { add(caption(it.message ?: getString(R.string.could_not_reach_the_gateway)).apply { setTextColor(getColor(R.color.held)) }) }
                 }
             }
             return@page
         }
         val keys = settings.optJSONObject("keys")
-        for ((setting, title) in listOf("providers_en" to "English and auto-detect", "providers_kn" to "Kannada and mixed")) {
+        for ((setting, title) in listOf("providers_en" to getString(R.string.english_and_auto_detect), "providers_kn" to getString(R.string.kannada_and_mixed))) {
             add(sectionTitle(title))
             val order = settings.optString(setting).split(",").map { it.trim() }.filter { it.isNotEmpty() }
             add(card {
@@ -531,18 +531,18 @@ class MainActivity : AppCompatActivity() {
                 }
             })
         }
-        add(caption("Tried from the top. When one fails or has no key, the next takes over."))
+        add(caption(getString(R.string.tried_from_the_top_when)))
 
-        add(sectionTitle("Cleanup"))
+        add(sectionTitle(getString(R.string.cleanup)))
         val (hostId, model) = cleanupModel(settings.optString("cleanup_model"))
         val host = cleanupHosts.firstOrNull { it.id == hostId } ?: cleanupHosts[0]
-        add(dropdown("Provider", cleanupHosts.map { it.name }, host.name) { index ->
+        add(dropdown(getString(R.string.provider), cleanupHosts.map { it.name }, host.name) { index ->
             val next = cleanupHosts[index]
             saveRemote("cleanup_model", modelValue(next.id, next.models[0]))
         })
         add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
-            hint = "Model"
-            helperText = "Pick one, or type any model name and press Done"
+            hint = getString(R.string.model)
+            helperText = getString(R.string.pick_one_or_type_any)
             addView(MaterialAutoCompleteTextView(context).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -556,10 +556,10 @@ class MainActivity : AppCompatActivity() {
             })
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * dp).toInt() }
         })
-        if (hostId != "cloudflare" && keys?.optBoolean(hostId) == false) add(keyNeeded("Until it is set, cleanup falls back to the words as spoken."))
-        add(caption("Turns what you said into finished text: punctuation, fillers removed, your tone. A mode can pick its own model."))
+        if (hostId != "cloudflare" && keys?.optBoolean(hostId) == false) add(keyNeeded(getString(R.string.until_it_is_set_cleanup)))
+        add(caption(getString(R.string.turns_what_you_said_into)))
 
-        add(sectionTitle("API keys"))
+        add(sectionTitle(getString(R.string.api_keys)))
         val saved = settings.optJSONArray("saved_keys")?.let { list -> (0 until list.length()).map { list.getString(it) } } ?: emptyList()
         add(card {
             keyRows.forEachIndexed { index, (name, status, title, use) ->
@@ -567,21 +567,21 @@ class MainActivity : AppCompatActivity() {
                 addView(keyRow(name, title, use, keys?.optBoolean(status) == true, name in saved))
             }
         })
-        add(sectionTitle("OpenAI-compatible speech server"))
-        val server = field("Speech server", settings.optString("OPENAI_STT_URL"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI).apply {
+        add(sectionTitle(getString(R.string.openai_compatible_speech_server)))
+        val server = field(getString(R.string.speech_server), settings.optString("OPENAI_STT_URL"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI).apply {
             placeholderText = "https://api.openai.com/v1/audio/transcriptions"
         }
-        val sttModel = field("Speech model", settings.optString("OPENAI_STT_MODEL"), InputType.TYPE_CLASS_TEXT).apply { placeholderText = "whisper-1" }
+        val sttModel = field(getString(R.string.speech_model), settings.optString("OPENAI_STT_MODEL"), InputType.TYPE_CLASS_TEXT).apply { placeholderText = "whisper-1" }
         add(server)
         add(sttModel)
         add(tonalButton().apply {
-            text = "Save"
+            text = getString(R.string.save)
             setOnClickListener {
                 saveRemote(JSONObject().put("OPENAI_STT_URL", server.editText?.text.toString().trim()).put("OPENAI_STT_MODEL", sttModel.editText?.text.toString().trim()))
             }
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
-        add(caption("Leave both empty to use OpenAI itself. Keys are saved on your gateway for every device and never shown again. A key saved here replaces one set with wrangler."))
+        add(caption(getString(R.string.leave_both_empty_to_use)))
     }
 
     /** One speech provider: its place in the order, a switch, and arrows to move it. */
@@ -604,15 +604,15 @@ class MainActivity : AppCompatActivity() {
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         words.addView(label(provider.name).apply { setPadding(0, 0, 0, 0); setTextColor(getColor(if (on) R.color.ink else R.color.ink_secondary)) })
         words.addView(caption(provider.about).apply { setPadding(0, 0, 0, 0) })
-        if (on && !ready) words.addView(keyNeeded("Skipped until it is set."))
+        if (on && !ready) words.addView(keyNeeded(getString(R.string.skipped_until_it_is_set)))
         row.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (on && order.size > 1) {
-            row.addView(arrow(R.drawable.ic_arrow_up, "Try ${provider.name} earlier", position > 0) { saveRemote(setting, order.toMutableList().apply { add(position - 1, removeAt(position)) }.joinToString(",")) })
-            row.addView(arrow(R.drawable.ic_arrow_down, "Try ${provider.name} later", position < order.size - 1) { saveRemote(setting, order.toMutableList().apply { add(position + 1, removeAt(position)) }.joinToString(",")) })
+            row.addView(arrow(R.drawable.ic_arrow_up, getString(R.string.try_earlier, provider.name), position > 0) { saveRemote(setting, order.toMutableList().apply { add(position - 1, removeAt(position)) }.joinToString(",")) })
+            row.addView(arrow(R.drawable.ic_arrow_down, getString(R.string.try_later, provider.name), position < order.size - 1) { saveRemote(setting, order.toMutableList().apply { add(position + 1, removeAt(position)) }.joinToString(",")) })
         }
         row.addView(MaterialSwitch(this).apply {
             isChecked = on
-            contentDescription = "Use ${provider.name}"
+            contentDescription = getString(R.string.use_provider, provider.name)
             // At least one provider must stay on, or nothing could hear you.
             isEnabled = !(on && order.size == 1)
             setOnCheckedChangeListener { _, checked -> saveRemote(setting, (if (checked) order + provider.id else order - provider.id).joinToString(",")) }
@@ -641,11 +641,11 @@ class MainActivity : AppCompatActivity() {
             addView(label(title).apply { setPadding(0, 0, 0, 0) })
             addView(caption(use).apply { setPadding(0, 0, 0, 0) })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(caption(if (set) (if (savedHere) "Set" else "Set on the Worker") else "Not set").apply {
+        head.addView(caption(if (set) (if (savedHere) getString(R.string.key_set_here) else getString(R.string.set_on_the_worker)) else getString(R.string.not_set)).apply {
             setTextColor(getColor(if (set) R.color.tint else R.color.ink_secondary))
         })
         addView(head)
-        val input = field(if (set) "Paste a new key to replace it" else "Paste key", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+        val input = field(if (set) getString(R.string.paste_a_new_key_to) else getString(R.string.paste_key), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
             endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
             (layoutParams as LinearLayout.LayoutParams).topMargin = (8 * dp).toInt()
         }
@@ -653,20 +653,20 @@ class MainActivity : AppCompatActivity() {
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(tonalButton().apply {
-                text = "Save"
+                text = getString(R.string.save)
                 setOnClickListener {
                     val key = input.editText?.text.toString().trim()
                     if (key.isNotEmpty()) saveRemote(name, key)
                 }
             })
             if (savedHere) addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                text = "Remove"
+                text = getString(R.string.remove)
                 setOnClickListener { saveRemote(name, "") }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * dp).toInt() })
         })
     }
 
-    private fun keyNeeded(consequence: String) = caption("Needs a key: add it under API keys. $consequence")
+    private fun keyNeeded(consequence: String) = caption(getString(R.string.needs_a_key_add_it, consequence))
 
     /** "" is the built-in default, a Workers AI id stays as it is, anything else is "host:model". */
     private fun cleanupModel(value: String): Pair<String, String> = when {
@@ -685,8 +685,8 @@ class MainActivity : AppCompatActivity() {
         thread {
             val result = runCatching { JSONObject(Gateway.put(this, "settings", changes)) }
             runOnUiThread {
-                result.onSuccess { remote = it; snack("Saved for every device") }
-                result.onFailure { snack(it.message ?: "Could not save") }
+                result.onSuccess { remote = it; snack(getString(R.string.saved_for_every_device)) }
+                result.onFailure { snack(it.message ?: getString(R.string.could_not_save)) }
                 refreshProviders()
             }
         }
@@ -741,9 +741,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun cleanupText(level: String) = when (level) {
-        "light" -> "Punctuation and capitals only. Every word you said stays."
-        "off" -> "Exactly what was heard, as fast as possible."
-        else -> "Removes um and uh, keeps only your correction when you change your mind, and fixes punctuation."
+        "light" -> getString(R.string.punctuation_and_capitals_only_every)
+        "off" -> getString(R.string.exactly_what_was_heard_as)
+        else -> getString(R.string.removes_um_and_uh_keeps)
     }
 
     // MARK: Building blocks
@@ -902,7 +902,7 @@ class MainActivity : AppCompatActivity() {
     private fun copy(text: String) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Maatu", text))
         // Android 13 and later show their own copy confirmation.
-        if (Build.VERSION.SDK_INT < 33) snack("Copied")
+        if (Build.VERSION.SDK_INT < 33) snack(getString(R.string.copied))
     }
 
     // MARK: Data
@@ -922,13 +922,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun languageLabel(code: String) = mapOf(
-        "auto" to "Auto-detect", "en" to "English", "kn" to "ಕನ್ನಡ Kannada", "mixed" to "Mixed Kannada and English", "hi" to "हिन्दी Hindi",
-        "ta" to "தமிழ் Tamil", "te" to "తెలుగు Telugu", "ml" to "മലയാളം Malayalam", "mr" to "मराठी Marathi", "bn" to "বাংলা Bengali",
-        "es" to "Español", "fr" to "Français", "de" to "Deutsch", "ja" to "日本語",
+        "auto" to getString(R.string.auto_detect), "en" to getString(R.string.english), "kn" to getString(R.string.kannada_both), "mixed" to getString(R.string.mixed_kannada_and_english), "hi" to getString(R.string.hindi),
+        "ta" to getString(R.string.tamil), "te" to getString(R.string.telugu), "ml" to getString(R.string.malayalam), "mr" to getString(R.string.marathi), "bn" to getString(R.string.bengali),
+        "es" to getString(R.string.spanish), "fr" to getString(R.string.french), "de" to getString(R.string.german), "ja" to "日本語",
     ).getOrElse(code) { code.uppercase() }
 
     private fun appLabel(id: String): String {
-        if (id.isBlank() || id == "null") return "Unknown app"
+        if (id.isBlank() || id == "null") return getString(R.string.unknown_app)
         runCatching { return packageManager.getApplicationLabel(packageManager.getApplicationInfo(id, 0)).toString() }
         // A Mac app or a site: keep a site as it is, otherwise the last part of the id.
         val parts = id.split(".")

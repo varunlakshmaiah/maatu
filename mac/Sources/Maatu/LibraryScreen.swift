@@ -270,11 +270,11 @@ private final class PairsState: ObservableObject {
 private struct PairsScreen: View {
     let resource: String
     let keys: (String, String)
-    let headers: (String, String)
+    let headers: (LocalizedStringKey, LocalizedStringKey)
     var firstOptional = false
     var importable = false
-    let empty: (String, String, String)
-    let footnote: String
+    let empty: (String, LocalizedStringKey, LocalizedStringKey)
+    let footnote: LocalizedStringKey
 
     @StateObject private var state = PairsState()
 
@@ -368,7 +368,7 @@ private struct PairsScreen: View {
 /// An editable pair. Press Return in either field to save it.
 private struct PairRow: View {
     @Binding var row: Pair
-    let firstPlaceholder: String
+    let firstPlaceholder: LocalizedStringKey
     let save: () -> Void
     let remove: () -> Void
     @StateObject private var hover = HoverState()
@@ -954,7 +954,7 @@ private let speechProviders = [
 ]
 
 /// Every key the app can save, in the order the API keys section lists them.
-private let keyRows = [
+private let keyRows: [(String, String, LocalizedStringKey, LocalizedStringKey)] = [
     ("ELEVENLABS_API_KEY", "elevenlabs", "ElevenLabs", "Speech"),
     ("GROQ_API_KEY", "groq", "Groq", "Speech and cleanup"),
     ("OPENAI_API_KEY", "openai", "OpenAI", "Cleanup, and OpenAI speech when no speech key is set"),
@@ -1153,7 +1153,7 @@ private struct GatewayScreen: View {
 
 /// One language's speech providers: the ones in use, numbered in the order they are tried, then the rest.
 private struct SpeechOrder: View {
-    let title: String
+    let title: LocalizedStringKey
     let order: [String]
     let keys: [String: Bool]
     let change: ([String]) -> Void
@@ -1236,8 +1236,8 @@ private struct KeyNeeded: View {
 /// One provider key: whether it is set, a field to paste a new one, and Remove for a key saved from the app.
 private struct KeyRow: View {
     let name: String
-    let title: String
-    let use: String
+    let title: LocalizedStringKey
+    let use: LocalizedStringKey
     let set: Bool
     let savedHere: Bool
     let save: (String) -> Void

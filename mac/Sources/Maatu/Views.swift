@@ -12,7 +12,7 @@ let languages = [
 let styles = [("casual", "Casual"), ("neutral", "Neutral"), ("formal", "Formal"), ("code", "Code")]
 
 struct LanguagePicker: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var selection: String
     var body: some View {
         Picker(title, selection: $selection) {
@@ -30,7 +30,7 @@ final class Library: ObservableObject {
         case history, notes, meetings, files, modes, dictionary, snippets, tone, general, dictation, language, sound, privacy, onDevice, gateway
         var id: String { rawValue }
 
-        var title: String {
+        var title: LocalizedStringKey {
             switch self {
             case .history: "History"
             case .notes: "Notes"
@@ -129,8 +129,8 @@ struct ErrorLine: View {
 /// An empty list that says how to fill it.
 struct EmptyState: View {
     let symbol: String
-    let title: String
-    let message: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
 
     var body: some View {
         VStack(spacing: 10) {

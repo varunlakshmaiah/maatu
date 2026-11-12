@@ -175,7 +175,7 @@ private struct LanguageTab: View {
         }
     }
 
-    private var cleanupNote: String {
+    private var cleanupNote: LocalizedStringKey {
         switch cleanup {
         case "light": "Punctuation and capitals only. Every word you said stays."
         case "off": "Exactly what was heard, as fast as possible."
@@ -293,8 +293,8 @@ private struct PrivacyTab: View {
 
 /// One stop on the route a dictation takes, drawn as a line of stops like a postal route.
 private struct Route: View {
-    let step: String
-    let detail: String
+    let step: LocalizedStringKey
+    let detail: LocalizedStringKey
     var last = false
 
     var body: some View {
