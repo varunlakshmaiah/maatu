@@ -35,7 +35,7 @@
     <string name="could_not_save">Could not save</string>
     <string name="delivered_to_at">Delivered to %1$s at %2$s</string>
     <string name="german">Deutsch</string>
-    <string name="dictate_in_long_press_to">Dictate, in %1$s. Long press to change language. Drag to move.</string>
+    <string name="dictate_in_long_press_to">Dictate, in %1$s. Tap to start, or hold to talk and release to send. Drag to move.</string>
     <string name="dictation">Dictation</string>
     <string name="dictation_failed">Dictation failed</string>
     <string name="dictation_held">%1$s. Tap the bubble to retry, hold it to discard.</string>

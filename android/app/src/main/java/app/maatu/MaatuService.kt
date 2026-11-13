@@ -24,7 +24,7 @@ import kotlin.math.abs
 
 /**
  * Shows the bubble when a text field has focus, records on tap, and types the result into the field.
- * Tap: start, then stop. Long press: change language (idle), cancel (recording), dismiss (after a failure). Drag: move.
+ * Tap: start, then stop. Long press: push to talk, sending on release (idle), cancel (recording), dismiss (after a failure). Drag: move.
  * With text selected in the field, the recording is a Command Mode edit of that selection.
  */
 class MaatuService : AccessibilityService() {
@@ -84,10 +84,15 @@ class MaatuService : AccessibilityService() {
         private var startY = 0
         private var dragging = false
         private var longPressed = false
+        // Push to talk: the long press started a recording that the release sends.
+        private var holding = false
         private val longPress = Runnable {
             longPressed = true
             bubble?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            onLongPress()
+            if (state == State.IDLE) {
+                startRecording()
+                holding = state == State.RECORDING
+            } else onLongPress()
         }
 
         override fun onTouch(view: View, event: MotionEvent): Boolean {
@@ -95,7 +100,7 @@ class MaatuService : AccessibilityService() {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX; downY = event.rawY
                     startX = layout.x; startY = layout.y
-                    dragging = false; longPressed = false
+                    dragging = false; longPressed = false; holding = false
                     main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -115,7 +120,10 @@ class MaatuService : AccessibilityService() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     main.removeCallbacks(longPress)
                     if (dragging) Prefs.setBubblePosition(this@MaatuService, layout.x, layout.y)
-                    else if (!longPressed && event.actionMasked == MotionEvent.ACTION_UP) onTap()
+                    else if (holding) {
+                        holding = false
+                        if (state == State.RECORDING) finishRecording()
+                    } else if (!longPressed && event.actionMasked == MotionEvent.ACTION_UP) onTap()
                 }
             }
             return true
@@ -167,7 +175,7 @@ class MaatuService : AccessibilityService() {
 
     private fun onLongPress() {
         when (state) {
-            State.IDLE -> cycleLanguage()
+            State.IDLE -> {}
             State.RECORDING -> {
                 recorder.stop()
                 setState(State.IDLE)
@@ -303,12 +311,6 @@ class MaatuService : AccessibilityService() {
             delivered = false
             render()
         }, 1300)
-    }
-
-    private fun cycleLanguage() {
-        val next = Prefs.LANGUAGES[(Prefs.LANGUAGES.indexOf(Prefs.language(this)) + 1) % Prefs.LANGUAGES.size]
-        Prefs.setLanguage(this, next)
-        render()
     }
 
     private fun setState(next: State) {

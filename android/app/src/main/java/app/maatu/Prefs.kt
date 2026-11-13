@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 object Prefs {
     private const val KEY_ALIAS = "maatu-token"
     private const val IV_BYTES = 12
-    /** The languages a long press on the bubble steps through. */
+    /** The languages the home screen offers as chips. */
     val LANGUAGES = listOf("auto", "en", "kn", "mixed")
     /** Everything the settings screen offers. */
     val ALL_LANGUAGES = LANGUAGES + listOf("hi", "ta", "te", "ml", "mr", "bn", "es", "fr", "de", "ja")
