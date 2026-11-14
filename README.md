@@ -75,7 +75,7 @@ The gateway runs on Cloudflare's free plan, which covers personal use. Workers A
 - `mac/`: the menu bar app (SwiftUI, built with the Swift command line tools).
 - `android/`: the bubble app (Kotlin, Material Components).
 - `scripts/maatu`: command line access to history, dictionary, snippets, modes, meetings and file transcription.
-- `docs/`: the [architecture and plan](docs/plan.md), the [roadmap](docs/roadmap.md), the [build notes](docs/notes.md) and a [testing guide](docs/testing.md).
+- `docs/`: the [roadmap](docs/roadmap.md), a [testing guide](docs/testing.md), and the [build history](docs/history/): the original plan and the decision log, kept as written.
 
 ## Troubleshooting
 
@@ -87,7 +87,7 @@ The gateway runs on Cloudflare's free plan, which covers personal use. Workers A
 
 ## Status
 
-Young and lightly tested: the gateway has unit tests and CI builds both apps, but most features have been used by one person. See [docs/notes.md](docs/notes.md) for what is verified and [docs/roadmap.md](docs/roadmap.md) for what is next. Bug reports are very welcome.
+Young and lightly tested: the gateway has unit tests and CI builds both apps, but most features have been used by one person. See the [roadmap](docs/roadmap.md) for what is verified and what is next. Bug reports are very welcome.
 
 ## Contributing and security
 

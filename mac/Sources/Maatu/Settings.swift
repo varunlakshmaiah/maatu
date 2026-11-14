@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Client settings live on the device (plan §7). The token lives in the Keychain, everything else in UserDefaults.
+/// Client settings live on the device. The token lives in the Keychain, everything else in UserDefaults.
 enum Settings {
     static let defaults: [String: Any] = [
         "endpoint": "",
