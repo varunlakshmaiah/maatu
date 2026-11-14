@@ -1,14 +1,22 @@
 # Maatu
 
-**Private voice dictation for Mac and Android.** Hold a key or tap a bubble, speak, and cleaned-up text lands in whatever app you are typing in. Speak in your own language: Maatu detects it, or you pick it.
+[![CI](https://github.com/varunlakshmaiah/maatu/actions/workflows/ci.yml/badge.svg)](https://github.com/varunlakshmaiah/maatu/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/varunlakshmaiah/maatu)](https://github.com/varunlakshmaiah/maatu/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/varunlakshmaiah/maatu)](LICENSE)
+![macOS 14+ and Android 10+](https://img.shields.io/badge/platforms-macOS%2014%2B%20%C2%B7%20Android%2010%2B-1F4E9C)
+
+**Voice dictation for Mac and Android that you host yourself.** Hold a key or tap a bubble, speak, and finished text lands in whatever app you are typing in, in your own language. An open-source alternative to Wispr Flow and Superwhisper.
 
 <p align="center">
-  <img src="docs/images/mac-panel.png" alt="The Mac menu bar panel: language, mode, last dictation and private mode" width="300">
-  &nbsp;
-  <img src="docs/images/android-providers.png" alt="Android: speech providers in the order they are tried, each with a switch" width="250">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-history-dark.png">
+    <img src="docs/images/mac-history-light.png" alt="Maatu's history on the Mac: dictations in English, Spanish, French and more, each stamped with the app it went to, and words-per-minute stats" width="820">
+  </picture>
 </p>
 <p align="center">
-  <img src="docs/images/mac-sent.png" alt="After dictating on the Mac: a pill reading Sent to Slack, with a postmark" width="420">
+  <img src="docs/images/mac-pill-states.png" alt="Dictating on the Mac: the pill shows Listening, then Writing, then Sent to Slack with a postmark" width="400">
+  &nbsp;&nbsp;
+  <img src="docs/images/android-bubble.png" alt="On Android, the Maatu bubble floats above a message being written in Google Messages" width="225">
 </p>
 
 - **Yours end to end.** It runs on your own free Cloudflare Worker. No accounts, no subscription, no telemetry. Audio is never stored anywhere.
@@ -31,6 +39,12 @@
 | Private mode, on device | Whisper, any language it knows | English and Hindi (Android's offline speech) |
 
 Everything you teach Maatu (dictionary, snippets, modes, history) lives on your gateway and is shared between your devices.
+
+<p align="center">
+  <img src="docs/images/mac-panel.png" alt="The Mac menu bar panel: language, mode, last dictation and private mode" width="300">
+  &nbsp;
+  <img src="docs/images/android-providers.png" alt="Android: speech providers in the order they are tried, each with a switch" width="250">
+</p>
 
 ## Quick start
 

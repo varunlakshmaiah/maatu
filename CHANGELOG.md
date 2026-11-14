@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads are on the [releases page]
 
 - Android releases are signed with a fixed key from now on, so later updates install over this one. Moving to the first signed release needs one last uninstall of a debug-signed Maatu.
 - `android/release-key.sh` works on a Mac without Java installed (it uses Android Studio's).
+- README: screenshots of Maatu in use (history in six languages, the dictation pill, the Android bubble over Messages), badges, and a social preview image.
 - Docs: a public [roadmap](docs/roadmap.md); the original plan and build log moved to [docs/history](docs/history/). The contributing guide now states every privacy rule itself.
 
 ## 0.8.0 (14 November 2026)
