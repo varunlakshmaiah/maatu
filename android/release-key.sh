@@ -13,9 +13,11 @@ if [ -e "$keystore" ]; then
   exit 1
 fi
 
-keytool="$(command -v keytool || true)"
-studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"
-[ -z "$keytool" ] && [ -x "$studio" ] && keytool="$studio"
+# The first one that runs: macOS has a keytool on the PATH that only asks you to install Java.
+keytool=""
+for candidate in "$(command -v keytool || true)" "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"; do
+  if [ -n "$candidate" ] && "$candidate" -help >/dev/null 2>&1; then keytool="$candidate"; break; fi
+done
 [ -z "$keytool" ] && { echo "keytool not found: install a JDK or Android Studio" >&2; exit 1; }
 
 mkdir -p "$dir" && chmod 700 "$dir"
