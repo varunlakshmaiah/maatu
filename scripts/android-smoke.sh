@@ -18,6 +18,8 @@ others=$(echo "$enabled" | tr ':' '\n' | grep -v -x -e "$service" -e null -e '' 
 # Written without Maatu, then with it: after a reinstall the setting can still name Maatu, and Android only
 # binds the service again when the value changes.
 adb shell settings put secure enabled_accessibility_services "${others:-null}"
+# Two writes in quick succession can be seen as no change at all.
+sleep 2
 adb shell settings put secure enabled_accessibility_services "${others:+$others:}$service"
 adb shell settings put secure accessibility_enabled 1
 
@@ -31,16 +33,18 @@ fail=0
 check() { for _ in $(seq 10); do if eval "$2" >/dev/null 2>&1; then echo "ok    $1"; return; fi; sleep 2; done; echo "FAIL  $1"; fail=1; }
 check "app process is running" 'adb shell pidof app.maatu | grep .'
 check "no crash in the log" '! adb logcat -d | grep "FATAL EXCEPTION.*\|Process: app.maatu"'
-check "accessibility service is bound" 'adb shell dumpsys accessibility | grep "label=Maatu"'
+check "accessibility service is bound" 'adb shell dumpsys accessibility | grep "Bound services:.*label=Maatu"'
 check "bubble window exists" 'adb shell dumpsys window windows | grep "u0 app.maatu}"'
 
 # The home screen's own "Try it" field should bring the bubble up. Scroll until it shows: on a fresh install the
 # setup steps above it are long, and on a small screen one swipe is not enough.
 field=""
-for _ in $(seq 6); do
+# Swipe within the screen: the CI emulator is 320x640, a phone is several times taller.
+height=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
+for _ in $(seq 8); do
   field=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | grep 'hint="Tap here' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -c '0-9' ' ' || true)
   [ -n "${field// /}" ] && break
-  adb shell input swipe 500 1200 500 400 >/dev/null
+  adb shell input swipe 100 $((height * 7 / 10)) 100 $((height * 3 / 10)) >/dev/null
   sleep 1
 done
 # Blank when the field is not on screen: then the check is skipped, loudly.
