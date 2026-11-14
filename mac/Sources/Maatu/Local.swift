@@ -47,7 +47,7 @@ actor LocalSpeech {
             }
             return kit
         }
-        let forced = ["mixed", "auto"].contains(language) ? nil : language
+        let forced = language == "auto" ? nil : language
         let options = DecodingOptions(language: forced, detectLanguage: forced == nil)
         let results = try await kit.transcribe(audioArray: samples, decodeOptions: options)
         let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)

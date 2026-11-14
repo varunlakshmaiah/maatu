@@ -25,7 +25,7 @@
 "App or site" = "App or site";
 "App tone" = "App tone";
 "Apps by bundle ID, sites by domain, separated by commas. Model takes a Workers AI id, or anthropic:, openai:, gemini: or groq: and a model name." = "Apps by bundle ID, sites by domain, separated by commas. Model takes a Workers AI id, or anthropic:, openai:, gemini: or groq: and a model name.";
-"Auto" = "Auto";
+"Auto-detect picks the language of each dictation. Choose one language if it guesses wrong. Nothing is translated unless a mode asks for it." = "Auto-detect picks the language of each dictation. Choose one language if it guesses wrong. Nothing is translated unless a mode asks for it.";
 "Automatic" = "Automatic";
 "Automatic picks a mode by the app you are typing in" = "Automatic picks a mode by the app you are typing in";
 "Base · fastest" = "Base · fastest";
@@ -56,6 +56,7 @@
 "Delivery" = "Delivery";
 "Diagnostics lists permissions, settings and recent errors. It never includes the token or anything you dictated." = "Diagnostics lists permissions, settings and recent errors. It never includes the token or anything you dictated.";
 "Dictate" = "Dictate";
+"Dictate in" = "Dictate in";
 "Dictation" = "Dictation";
 "Dictionary" = "Dictionary";
 "Discard" = "Discard";
@@ -64,8 +65,6 @@
 "Drop an audio or video file here" = "Drop an audio or video file here";
 "Edit selected text" = "Edit selected text";
 "ElevenLabs" = "ElevenLabs";
-"English" = "English";
-"English and auto-detect" = "English and auto-detect";
 "Exactly what was heard, as fast as possible." = "Exactly what was heard, as fast as possible.";
 "Export…" = "Export…";
 "Files" = "Files";
@@ -88,18 +87,15 @@
 "Hold %@ in any app and speak. Each dictation lands here, stamped with where it went." = "Hold %@ in any app and speak. Each dictation lands here, stamped with where it went.";
 "How Maatu writes" = "How Maatu writes";
 "How you write" = "How you write";
-"I usually speak" = "I usually speak";
 "Import CSV…" = "Import CSV…";
 "Insert" = "Insert";
 "It is sent to your gateway a minute at a time and written with your current language and cleanup. Nothing is saved to history." = "It is sent to your gateway a minute at a time and written with your current language and cleanup. Nothing is saved to history.";
-"Kannada and mixed" = "Kannada and mixed";
 "Keep a text history of dictations" = "Keep a text history of dictations";
 "Keep it for" = "Keep it for";
 "Keeps the text on your gateway. Delete it any time in History." = "Keeps the text on your gateway. Delete it any time in History.";
 "Keys" = "Keys";
 "Keys are saved on your gateway and used by every device; the app never shows them again. The speech server and model are for the OpenAI-compatible provider; leave them empty for OpenAI's own. A key saved here replaces one set with wrangler." = "Keys are saved on your gateway and used by every device; the app never shows them again. The speech server and model are for the OpenAI-compatible provider; leave them empty for OpenAI's own. A key saved here replaces one set with wrangler.";
 "Language" = "Language";
-"Languages" = "Languages";
 "Large v3 Turbo · 630 MB · most accurate" = "Large v3 Turbo · 630 MB · most accurate";
 "Learn spellings from corrections you type afterwards" = "Learn spellings from corrections you type afterwards";
 "Leave empty for the standard cleanup. Example: “Write three bullets: done, doing, blocked.”" = "Leave empty for the standard cleanup. Example: “Write three bullets: done, doing, blocked.”";
@@ -116,8 +112,6 @@
 "Microphone" = "Microphone";
 "Microphone level" = "Microphone level";
 "Middle button" = "Middle button";
-"Mixed" = "Mixed";
-"Mixed keeps Kannada words in Kannada script and English words in English. Nothing is translated unless a mode asks for it." = "Mixed keeps Kannada words in Kannada script and English words in English. Nothing is translated unless a mode asks for it.";
 "Mode" = "Mode";
 "Model" = "Model";
 "Model name" = "Model name";
@@ -185,7 +179,6 @@
 "Say a phrase, insert a block" = "Say a phrase, insert a block";
 "Search dictations" = "Search dictations";
 "Search looks at both the cleaned text and the words as spoken." = "Search looks at both the cleaned text and the words as spoken.";
-"Second language, with ⇧" = "Second language, with ⇧";
 "Sent to %@" = "Sent to %@";
 "Sent to %@ %@" = "Sent to %@ %@";
 "Set" = "Set";
@@ -199,13 +192,13 @@
 "Small · faster" = "Small · faster";
 "Snippets" = "Snippets";
 "Sound" = "Sound";
-"Speak in" = "Speak in";
-"Speak in any app, in Kannada, English or both. The text lands where your cursor is." = "Speak in any app, in Kannada, English or both. The text lands where your cursor is.";
+"Speak in any app, in your own language. The text lands where your cursor is." = "Speak in any app, in your own language. The text lands where your cursor is.";
 "Speech" = "Speech";
 "Speech and cleanup" = "Speech and cleanup";
 "Speech is turned into text on this Mac" = "Speech is turned into text on this Mac";
 "Speech model" = "Speech model";
 "Speech on this Mac" = "Speech on this Mac";
+"Speech providers" = "Speech providers";
 "Speech server" = "Speech server";
 "Standard cleanup" = "Standard cleanup";
 "Standup update" = "Standup update";
@@ -267,5 +260,3 @@
 "https://maatu.example.workers.dev" = "https://maatu.example.workers.dev";
 "model id" = "model id";
 "whisper-1" = "whisper-1";
-"ಕನ್ನಡ" = "ಕನ್ನಡ";
-"ಮಾತು" = "ಮಾತು";

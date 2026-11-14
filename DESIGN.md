@@ -1,6 +1,6 @@
 ---
 name: Maatu
-description: Kannada and English dictation for Mac and Android, set as an India Post inland letter card.
+description: Multilingual dictation for Mac and Android, set as an India Post inland letter card.
 colors:
   paper: "#DCE7F2"
   paper-dark: "#0F1A2B"
@@ -47,7 +47,7 @@ colors:
   bubble-paper: "#E6EEF8"
 typography:
   wordmark:
-    fontFamily: "SF Pro, Roboto, system Kannada face"
+    fontFamily: "SF Pro, Roboto"
     fontSize: "17px"
     fontWeight: 600
   title:
@@ -173,7 +173,7 @@ The floating surfaces (the Mac indicator pill and the Android bubble) are the mo
 **Key Characteristics:**
 - Paper ground, navy ink, one printed-blue tint; light and dark resolve per appearance from paired values.
 - Postage red only while the microphone is live; burnt amber only for a held (failed) delivery.
-- System type throughout (SF, Roboto, the system Kannada face); condensed caps only on postmarks.
+- System type throughout (SF, Roboto); condensed caps only on postmarks.
 - The postmark is the single decorative device, and it carries data.
 - Floating surfaces are appearance-independent.
 
@@ -212,13 +212,13 @@ A cool, low-chroma blue-paper family with two reserved signal colours.
 ## Typography
 
 **Display Font:** none. There is no display face.
-**Body Font:** SF Pro on the Mac, Roboto on Android (system faces), with the system Kannada face for ಮಾತು and every Kannada label.
+**Body Font:** SF Pro on the Mac, Roboto on Android (system faces). Language names in their own scripts fall back to the system face for that script.
 **Label/Mono Font:** the condensed system cut (SF condensed width, `sans-serif-condensed`), postmarks only.
 
 **Character:** Native system type at native sizes; the only voice of its own is the franking-machine condensed caps inside the postmark.
 
 ### Hierarchy
-- **Wordmark** (600, 17 pt; Kannada at 1.18x, baseline aligned): ಮಾತು Maatu, panel header and Android top app bar (TitleLarge).
+- **Wordmark** (600, 20 pt): Maatu, panel header and Android top app bar (TitleLarge).
 - **Title** (600, title3 / M3 TitleMedium): empty-state titles, welcome lead.
 - **Headline** (600, Mac headline / M3 TitleSmall): section and step titles.
 - **Body** (400, Mac body 13 pt / M3 BodyLarge and BodyMedium): dictation text, rows.
@@ -299,7 +299,7 @@ A 7 pt dot plus callout text in secondary ink. Dot is tint when ready, secondary
 - **Do** take every colour from Ink (Mac) or `res/values` and `res/values-night` colors (Android); light and dark are paired.
 - **Do** use native controls and navigation; tint them printed blue.
 - **Do** switch the postmark to its small form below 50 pt/dp and use the blank form for an empty slot.
-- **Do** set Kannada in the system Kannada face.
+- **Do** name each language in its own script (Español, 日本語), never translated.
 - **Do** use a segmented Picker for Mac settings sections.
 
 ### Don't:

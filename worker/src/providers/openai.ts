@@ -21,7 +21,11 @@ export async function openaiStyle(name: string, url: string, key: string, model:
 }
 
 // verbose_json reports the language by name.
-const LANGUAGE_CODES: Record<string, string> = { english: "en", kannada: "kn" };
+const LANGUAGE_CODES: Record<string, string> = {
+  english: "en", spanish: "es", french: "fr", german: "de", italian: "it", portuguese: "pt", dutch: "nl", polish: "pl",
+  swedish: "sv", turkish: "tr", russian: "ru", ukrainian: "uk", arabic: "ar", hindi: "hi", indonesian: "id",
+  vietnamese: "vi", japanese: "ja", korean: "ko", chinese: "zh",
+};
 
 // Any OpenAI-compatible speech endpoint: OpenAI itself by default, or the address in OPENAI_STT_URL.
 export const openai: Provider = {

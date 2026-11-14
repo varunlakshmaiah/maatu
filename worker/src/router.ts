@@ -9,7 +9,7 @@ export interface Transcript {
 }
 
 export interface SttOptions {
-  // Gateway value (en, kn, mixed, auto) or an ISO code from the OpenAI route.
+  // A language code, or auto; the OpenAI route passes its ISO code through.
   language?: string;
   prompt?: string;
   // Dictionary `written` values, as recognition hints.
@@ -26,7 +26,7 @@ export interface Provider {
 const STT_TIMEOUT_MS = 60_000;
 export const PROVIDERS: Record<string, Provider> = { cloudflare, elevenlabs, groq, openai };
 
-// `mixed` and `auto` mean "let the model detect"; anything else is forced.
+// `auto` means "let the model detect"; anything else is forced. Apps before 0.8 also send `mixed`, which means the same.
 export const forcedLanguage = (language?: string) =>
   language && language !== "mixed" && language !== "auto" ? language : undefined;
 
@@ -43,7 +43,7 @@ export async function transcribe(
   audio: ArrayBuffer,
   opts: SttOptions,
   // Comma-separated provider names, tried in order. Defaults to the deployed config.
-  order: string = opts.language === "kn" || opts.language === "mixed" ? env.PROVIDERS_KN : env.PROVIDERS_EN,
+  order: string = env.PROVIDERS,
 ): Promise<Transcript & { provider: string }> {
   let lastError: unknown = new Error("no speech provider configured");
   for (const name of order.split(",")) {

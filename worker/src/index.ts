@@ -10,7 +10,7 @@ const VERSION = "0.7.3";
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_SELECTED_CHARS = 20_000;
 
-// A two- or three-letter language code, or the two detect-it-yourself values.
+// A two- or three-letter language code, or auto. `mixed` is what apps before 0.8 sent for auto.
 const isLanguage = (value: string) => /^([a-z]{2,3}|mixed|auto)$/.test(value);
 // At most this many pieces of a long recording are transcribed at once.
 const PARALLEL_PIECES = 4;
@@ -42,7 +42,7 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   };
 
   const requested = field("language") ?? "auto";
-  if (!isLanguage(requested)) return error(400, "language must be a language code such as en or kn, or mixed or auto");
+  if (!isLanguage(requested)) return error(400, "language must be a language code such as en or es, or auto");
   const level = field("cleanup") ?? "full";
   if (!CLEANUP_LEVELS.includes(level)) return error(400, "cleanup must be full, light or off");
   const action = field("mode") ?? "dictate";
@@ -61,7 +61,7 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   env = withKeys(env, context.settings);
   const mode = pickMode(context.modes, field("mode_id"), app, site);
   const language = mode && isLanguage(mode.language) ? mode.language : requested;
-  const order = language === "kn" || language === "mixed" ? context.settings.providers_kn : context.settings.providers_en;
+  const order = context.settings.providers;
   // A long recording is transcribed in pieces and joined.
   const pieces = splitWav(input.audio);
   const parts: Awaited<ReturnType<typeof transcribe>>[] = [];

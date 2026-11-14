@@ -2,8 +2,11 @@ import { forcedLanguage, type Provider } from "../router";
 
 const URL = "https://api.elevenlabs.io/v1/speech-to-text";
 // Scribe documents ISO 639-3 codes; the gateway speaks 639-1.
-const TO_SCRIBE: Record<string, string> = { en: "eng", kn: "kan" };
-const FROM_SCRIBE: Record<string, string> = { eng: "en", kan: "kn" };
+const TO_SCRIBE: Record<string, string> = {
+  en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", pl: "pol", sv: "swe", tr: "tur",
+  ru: "rus", uk: "ukr", ar: "ara", hi: "hin", id: "ind", vi: "vie", ja: "jpn", ko: "kor", zh: "zho",
+};
+const FROM_SCRIBE = Object.fromEntries(Object.entries(TO_SCRIBE).map(([short, long]) => [long, short]));
 
 // Scribe rejects keyterms over 50 chars, over 5 words, or with these characters.
 // Capped at 100: beyond that every request is billed as at least 20 seconds.

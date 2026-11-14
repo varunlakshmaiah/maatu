@@ -14,17 +14,21 @@ import javax.crypto.spec.GCMParameterSpec
 object Prefs {
     private const val KEY_ALIAS = "maatu-token"
     private const val IV_BYTES = 12
-    /** The languages the home screen offers as chips. */
-    val LANGUAGES = listOf("auto", "en", "kn", "mixed")
-    /** Everything the settings screen offers. */
-    val ALL_LANGUAGES = LANGUAGES + listOf("hi", "ta", "te", "ml", "mr", "bn", "es", "fr", "de", "ja")
+    /** Every language offered, each in its own name; auto-detect comes first and is named by the caller. */
+    val LANGUAGE_NAMES = linkedMapOf(
+        "en" to "English", "es" to "Español", "fr" to "Français", "de" to "Deutsch", "it" to "Italiano", "pt" to "Português",
+        "nl" to "Nederlands", "pl" to "Polski", "sv" to "Svenska", "tr" to "Türkçe", "ru" to "Русский", "uk" to "Українська",
+        "ar" to "العربية", "hi" to "हिन्दी", "id" to "Bahasa Indonesia", "vi" to "Tiếng Việt", "ja" to "日本語", "ko" to "한국어", "zh" to "中文",
+    )
+    val LANGUAGES = listOf("auto") + LANGUAGE_NAMES.keys
 
     private fun prefs(context: Context) = context.getSharedPreferences("maatu", Context.MODE_PRIVATE)
 
     fun endpoint(context: Context): String = prefs(context).getString("endpoint", "") ?: ""
     fun setEndpoint(context: Context, value: String) = prefs(context).edit().putString("endpoint", value.trim().trimEnd('/')).apply()
 
-    fun language(context: Context): String = prefs(context).getString("language", "auto") ?: "auto"
+    // "Mixed" is gone: auto-detect covers speech in more than one language.
+    fun language(context: Context): String = prefs(context).getString("language", "auto")?.takeIf { it != "mixed" } ?: "auto"
     fun setLanguage(context: Context, value: String) = prefs(context).edit().putString("language", value).apply()
 
     /** The last text that reached an app, for the home screen. Kept on the phone only. */

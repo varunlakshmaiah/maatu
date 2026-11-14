@@ -148,18 +148,16 @@ private struct GestureRow: View {
 
 private struct LanguageTab: View {
     @AppStorage("language") private var language = "auto"
-    @AppStorage("altLanguage") private var altLanguage = "kn"
     @AppStorage("cleanup") private var cleanup = "full"
 
     var body: some View {
         PaperForm {
             Section {
-                LanguagePicker(title: "I usually speak", selection: $language)
-                LanguagePicker(title: "Second language, with ⇧", selection: $altLanguage)
+                LanguagePicker(title: "Dictate in", selection: $language)
             } header: {
-                Text("Languages")
+                Text("Language")
             } footer: {
-                Note("Mixed keeps Kannada words in Kannada script and English words in English. Nothing is translated unless a mode asks for it.")
+                Note("Auto-detect picks the language of each dictation. Choose one language if it guesses wrong. Nothing is translated unless a mode asks for it.")
             }
             Section {
                 Picker("Cleanup", selection: $cleanup) {

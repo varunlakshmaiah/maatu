@@ -130,13 +130,13 @@ class BubbleView(context: Context) : View(context) {
 
     /** A small paper badge at the lower right naming the language, when it is not auto-detect. */
     private fun badge(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        val label = mapOf("en" to "EN", "kn" to "ಕ", "mixed" to "ಕ+E").getOrElse(language) { language.uppercase().take(2) }
+        val label = language.uppercase().take(2)
         val bx = cx + radius * 0.68f
         val by = cy + radius * 0.68f
         val br = radius * 0.42f
         fill.color = context.getColor(R.color.bubble_paper)
         canvas.drawCircle(bx, by, br, fill)
-        badgeText.textSize = br * (if (label.length > 2) 0.72f else 0.95f)
+        badgeText.textSize = br * 0.95f
         canvas.drawText(label, bx, by - (badgeText.descent() + badgeText.ascent()) / 2, badgeText)
     }
 

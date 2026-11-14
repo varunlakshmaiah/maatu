@@ -21,7 +21,7 @@ struct WelcomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Wordmark(size: 24)
-                Text("Speak in any app, in Kannada, English or both. The text lands where your cursor is.")
+                Text("Speak in any app, in your own language. The text lands where your cursor is.")
                     .font(.title3).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 28)

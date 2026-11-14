@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sends a recording to the gateway and prints raw text, cleaned text and timings.
-# Usage: scripts/voice-test.sh <recording> [en|kn|mixed|auto] [full|light|off]
+# Usage: scripts/voice-test.sh <recording> [auto|<language code>] [full|light|off]
 # Reads MAATU_URL and MAATU_TOKEN from the environment or from .env in the repo root.
 set -euo pipefail
 
@@ -8,7 +8,7 @@ env_file="$(dirname "$0")/../.env"
 # shellcheck disable=SC1090
 [ -f "$env_file" ] && source "$env_file"
 
-file="${1:?usage: voice-test.sh <recording> [en|kn|mixed|auto] [full|light|off]}"
+file="${1:?usage: voice-test.sh <recording> [auto|<language code>] [full|light|off]}"
 [ -f "$file" ] || { echo "no such file: $file" >&2; exit 1; }
 : "${MAATU_TOKEN:?set MAATU_TOKEN in .env or the environment}"
 url="${MAATU_URL:-http://localhost:8787}"

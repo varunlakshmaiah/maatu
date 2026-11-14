@@ -60,7 +60,7 @@ enum Diagnostics {
             UserDefaults.standard.setVolatileDomain(["dictateKey": HotKey.rightOption.rawValue, "commandKey": HotKey.rightCommand.rawValue, "cycleKey": HotKey.none.rawValue], forName: UserDefaults.argumentDomain)
             let keys = HotKeyMonitor()
             var seen: [String] = []
-            keys.onDown = { key, shift in seen.append("down \(key.label)\(shift ? " +shift" : "")") }
+            keys.onDown = { key in seen.append("down \(key.label)") }
             keys.onUp = { control in seen.append(control ? "up +control" : "up") }
             keys.onChord = { seen.append("chord") }
             keys.onEscape = { seen.append("escape") }
@@ -73,9 +73,9 @@ enum Diagnostics {
             check("keys: hold and release Right Option", after {
                 keys.handle(event(.flagsChanged, 61, .option)); keys.handle(event(.flagsChanged, 61))
             } == ["down Right Option", "up"])
-            check("keys: Shift held picks the second language", after {
+            check("keys: Shift held still dictates", after {
                 keys.handle(event(.flagsChanged, 56, .shift)); keys.handle(event(.flagsChanged, 61, [.shift, .option])); keys.handle(event(.flagsChanged, 61, .shift))
-            } == ["down Right Option +shift", "up"])
+            } == ["down Right Option", "up"])
             check("keys: Control at release asks to send", after {
                 keys.handle(event(.flagsChanged, 61, .option)); keys.handle(event(.flagsChanged, 59, [.option, .control])); keys.handle(event(.flagsChanged, 61, .control))
             } == ["down Right Option", "up +control"])
