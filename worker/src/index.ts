@@ -5,7 +5,7 @@ import { transcribe } from "./router";
 import { mcp } from "./mcp";
 import { applyLayout, applyTerms, dataRoute, findSnippet, loadContext, pickMode, resolveStyle, saveHistory, withKeys } from "./store";
 
-const VERSION = "0.7.3";
+const VERSION = "0.8.0";
 // shortcut: 25 MB matches the OpenAI transcription limit; the real Workers AI ceiling is unmeasured, chunk long audio if it turns out lower.
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_SELECTED_CHARS = 20_000;
