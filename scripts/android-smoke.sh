@@ -47,4 +47,10 @@ if [ -n "${field// /}" ]; then
 else
   echo "FAIL  could not find the test field on screen"; fail=1
 fi
+if [ $fail = 1 ]; then
+  echo "--- on screen:"
+  adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"\|resource-id="[^"]*permission[^"]*"' | head -25 || true
+  echo "--- Maatu windows:"
+  adb shell dumpsys window windows | grep -i "maatu" | head -10 || true
+fi
 exit $fail
