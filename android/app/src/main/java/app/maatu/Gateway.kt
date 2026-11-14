@@ -27,6 +27,9 @@ object Gateway {
             return connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: java.net.UnknownHostException) {
             throw OfflineException(context)
+        } catch (e: java.net.ConnectException) {
+            // Aeroplane mode with the address still cached: no route, rather than no name.
+            throw OfflineException(context)
         } finally {
             connection.disconnect()
         }
@@ -52,6 +55,9 @@ object Gateway {
             return text
         } catch (e: java.net.UnknownHostException) {
             throw OfflineException(context)
+        } catch (e: java.net.ConnectException) {
+            // Aeroplane mode with the address still cached: no route, rather than no name.
+            throw OfflineException(context)
         } finally {
             connection.disconnect()
         }
@@ -76,7 +82,8 @@ object Gateway {
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 10_000
-            connection.readTimeout = 40_000
+            // A ten-minute recording is transcribed in pieces and can take over a minute.
+            connection.readTimeout = 90_000
             connection.doOutput = true
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
@@ -89,6 +96,9 @@ object Gateway {
             if (status >= 300) throw IOException(context.getString(R.string.gateway_error_detail, status, json?.optString("error") ?: context.getString(R.string.request_failed)))
             return json?.optString("text") ?: throw IOException(context.getString(R.string.gateway_sent_an_unreadable_reply))
         } catch (e: java.net.UnknownHostException) {
+            throw OfflineException(context)
+        } catch (e: java.net.ConnectException) {
+            // Aeroplane mode with the address still cached: no route, rather than no name.
             throw OfflineException(context)
         } catch (e: java.net.SocketTimeoutException) {
             throw IOException(context.getString(R.string.the_gateway_timed_out))

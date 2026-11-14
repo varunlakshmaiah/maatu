@@ -76,6 +76,7 @@
 "Full" = "Full";
 "Gateway" = "Gateway";
 "Gateway address" = "Gateway address";
+"Gateway settings" = "Gateway settings";
 "Gemini" = "Gemini";
 "General" = "General";
 "Gestures" = "Gestures";
@@ -83,6 +84,7 @@
 "Heard as" = "Heard as";
 "Heard as (optional)" = "Heard as (optional)";
 "History" = "History";
+"History could not be read" = "History could not be read";
 "Hold %@ in any app and speak. Each dictation lands here, stamped with where it went." = "Hold %@ in any app and speak. Each dictation lands here, stamped with where it went.";
 "How Maatu writes" = "How Maatu writes";
 "How you write" = "How you write";

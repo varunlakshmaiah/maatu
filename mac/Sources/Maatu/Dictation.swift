@@ -69,6 +69,8 @@ final class Dictation: ObservableObject {
         hotKeys.onDown = { [weak self] key, shift in self?.keyDown(key, shift: shift) }
         hotKeys.onUp = { [weak self] control in self?.keyUp(control: control) }
         hotKeys.onEscape = { [weak self] in self?.cancel() }
+        // Right Command + C is a shortcut, not a dictation. A locked hands-free recording keeps going while the user types.
+        hotKeys.onChord = { [weak self] in if self?.hold != .locked { self?.cancel(silently: true) } }
         hotKeys.onCycle = { [weak self] in self?.cycleMode() }
         hotKeys.start()
         Context.startWatchingClipboard()

@@ -16,7 +16,7 @@ Built by Claude in one pass. "Built" means written, compiled and covered by what
 | B2 Long audio | Built, deployed: WAV over 90 s is cut at quiet moments into 60 s pieces | Unit test; a 163 s file transcribed live in 3 pieces (about 20 s) |
 | B3 Mac logic tests | Built: `Maatu --self-test` | 8 checks pass |
 | B4 Android smoke test | Built: `scripts/android-smoke.sh` | 5 checks pass on the Android 17 emulator; record, stop and drag did not crash |
-| B5 CI | Built: `.github/workflows/ci.yml` | Not run: needs a push |
+| B5 CI | Built: `.github/workflows/ci.yml` | Runs on every push; passing |
 | B7 Diagnostics | Built on Mac (menu › Copy Diagnostics) | Compiles |
 | C1 Mode switching key | Built as one "tap to switch mode" key | Compiles. Separate shortcuts per mode: not built |
 | C2 Mode examples | Built, deployed | Unit test |
@@ -32,6 +32,8 @@ Built by Claude in one pass. "Built" means written, compiled and covered by what
 | C13 Android mode picker and stats | Built | Compiles; app runs on the emulator |
 | C15 More languages | Built: any language code; ten added to the pickers | Unit test |
 
+Built after this pass (2026-11-12 and 13, see `notes.md`): D3 on-device speech on Android (English and Hindi only; Google's offline list has no Kannada), D4 the interface redesign, E4 the Android release build (v0.7.0, v0.7.1).
+
 Not built in this pass:
 
 | ID | Why |
@@ -42,10 +44,8 @@ Not built in this pass:
 | C14 MCP with a real client, agent plugin | The MCP endpoint answers JSON-RPC in tests and over curl; no client was connected. No plugin |
 | D1 Realtime transcription | Large; needs a streaming provider and key |
 | D2 Speaker identification | Large; needs a provider that separates speakers |
-| D3 On-device speech on Android | Large |
-| D4 Interface design pass | Large; needs the user's taste |
 | D5, D6 Audio replay | Waiting on the user's decision about storing audio |
-| E1–E4 | Blocked on Xcode, a Windows machine, and Apple accounts |
+| E1–E3 | Blocked on Xcode, a Windows machine, and Apple accounts |
 
 ## Milestone A — Prove what exists
 

@@ -49,12 +49,18 @@ export async function transcribe(
   for (const name of order.split(",")) {
     const provider = PROVIDERS[name.trim()];
     if (!provider) continue;
-    try {
-      const result = await withTimeout(provider.transcribe(env, audio, opts), STT_TIMEOUT_MS);
-      return { ...result, provider: provider.name };
-    } catch (err) {
-      lastError = err;
-      console.error(`provider ${provider.name} failed: ${err instanceof Error ? err.message : err}`);
+    // Two tries: about 1 call in 30 to Workers AI Whisper answered 502 when measured (2026-11-11) and worked when sent again.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = await withTimeout(provider.transcribe(env, audio, opts), STT_TIMEOUT_MS);
+        return { ...result, provider: provider.name };
+      } catch (err) {
+        lastError = err;
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(`provider ${provider.name} failed: ${message}`);
+        // A missing key will not appear, and a second timeout would outlast the apps' own wait.
+        if (/not set|timed out/.test(message)) break;
+      }
     }
   }
   throw lastError;

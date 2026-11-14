@@ -131,12 +131,15 @@ struct EmptyState: View {
     let symbol: String
     let title: LocalizedStringKey
     let message: LocalizedStringKey
+    /// The one thing that fixes it, when there is one.
+    var action: (title: LocalizedStringKey, run: () -> Void)?
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 30, weight: .light)).foregroundStyle(Ink.secondary)
             Text(title).font(.title3.weight(.semibold)).foregroundStyle(Ink.text)
             Text(message).font(.body).foregroundStyle(Ink.secondary).multilineTextAlignment(.center).frame(maxWidth: 360)
+            if let action { Button(action.title, action: action.run).padding(.top, 6) }
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

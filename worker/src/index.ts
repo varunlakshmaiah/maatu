@@ -77,6 +77,8 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   const style = resolveStyle(context, app, site);
   let text: string;
   const snippet = action === "dictate" ? findSnippet(raw, context.snippets) : undefined;
+  // Silence in Command Mode: an empty instruction must never rewrite the user's selection.
+  if (action === "command" && !raw) return error(422, "no instruction heard");
   if (action === "command") text = await edit(env, selected!, raw, model);
   else if (snippet) text = snippet.content;
   else {

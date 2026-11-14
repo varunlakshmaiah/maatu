@@ -74,9 +74,15 @@ private struct HistoryScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StatsLine(stats: state.stats).padding(.horizontal, 20).padding(.vertical, 10)
-            Divider().overlay(Ink.rule)
-            if !state.loaded {
+            if !state.stats.isEmpty {
+                StatsLine(stats: state.stats).padding(.horizontal, 20).padding(.vertical, 10)
+                Divider().overlay(Ink.rule)
+            }
+            if let error = state.error, state.items.isEmpty {
+                // With nothing to show, the reason is the screen: "nothing dictated yet" would be a guess.
+                EmptyState(symbol: "exclamationmark.triangle", title: "History could not be read", message: LocalizedStringKey(error),
+                           action: ("Gateway settings", { library.section = .gateway }))
+            } else if !state.loaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if state.items.isEmpty {
                 if state.query.isEmpty {
@@ -106,7 +112,7 @@ private struct HistoryScreen: View {
                 }
                 .scrollContentBackground(.hidden)
             }
-            ErrorLine(text: state.error).padding(8)
+            if !state.items.isEmpty { ErrorLine(text: state.error).padding(8) }
         }
         .navigationTitle("History")
         .searchable(text: $state.query, prompt: "Search dictations")

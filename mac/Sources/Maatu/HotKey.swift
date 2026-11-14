@@ -37,15 +37,17 @@ final class HotKeyMonitor {
     /// `control` is whether Control was down at release (send after pasting).
     var onUp: (_ control: Bool) -> Void = { _ in }
     var onEscape: () -> Void = {}
+    /// Another key was pressed while the dictate key is held: the user is typing a shortcut, not dictating.
+    var onChord: () -> Void = {}
     var onCycle: () -> Void = {}
 
     func start() {
         // Esc cancels a recording from any app.
         if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            if event.keyCode == 53 { Task { @MainActor in self?.onEscape() } }
+            Task { @MainActor in self?.handleKey(event) }
         }) { monitors.append(monitor) }
         if let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            if event.keyCode == 53 { self?.onEscape() }
+            self?.handleKey(event)
             return event
         }) { monitors.append(monitor) }
         // A mouse button can stand in for the dictate key: hold to talk, double-click for hands-free.
@@ -60,6 +62,12 @@ final class HotKeyMonitor {
             self?.handle(event)
             return event
         }) { monitors.append(monitor) }
+    }
+
+    private func handleKey(_ event: NSEvent) {
+        // The Cmd+C and Cmd+V that Maatu itself presses arrive here too.
+        guard event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) else { return }
+        if event.keyCode == 53 { onEscape() } else if held != nil { onChord() }
     }
 
     private func handleMouse(_ event: NSEvent) {

@@ -168,6 +168,14 @@ describe("providers", () => {
     run.mockRejectedValue(new Error("whisper down"));
     expect((await call(post("/dictate", { audio: audio() }))).status).toBe(502);
   });
+
+  it("sends the audio again when a provider fails once", async () => {
+    const { call, run } = makeEnv(RAW);
+    run.mockRejectedValueOnce(new Error("502 from whisper"));
+    const res = await call(post("/dictate", { audio: audio(), cleanup: "off" }));
+    expect(await res.json()).toMatchObject({ raw: RAW, provider: "cloudflare" });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("dictionary, snippets, styles, history", () => {
@@ -233,6 +241,13 @@ describe("dictionary, snippets, styles, history", () => {
     expect(run.mock.calls[1][0]).toContain("llama-3.3-70b");
     const bad = await call(post("/dictate", { audio: audio(), mode: "command", selected_text: "other" }));
     expect(bad.status).toBe(502);
+  });
+
+  it("refuses a command with nothing heard, without calling the edit model", async () => {
+    const { call, run } = makeEnv("");
+    const res = await call(post("/dictate", { audio: audio(), mode: "command", selected_text: "Keep me." }));
+    expect(res.status).toBe(422);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("records text history unless the client turns it off, and deletes it", async () => {

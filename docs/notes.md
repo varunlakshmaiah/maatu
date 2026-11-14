@@ -68,6 +68,7 @@ First round (phases 0–5):
 - 2026-11-12: Mac: menu bar panel replaces the menu; one Library window with a sidebar holds history, notes, meetings, files, modes, dictionary, snippets, app tone and gateway; settings in tabs; a first-run setup window opens when something is missing. A failed dictation stays held (menu bar icon and panel) until retried or discarded.
 - 2026-11-12: Mac `--snapshot <dir>` renders every screen in light and dark to PNG; use MAATU_TOKEN in the environment to avoid Keychain prompts. The Keychain token is now read once per launch.
 - 2026-11-12: Android now depends on Material Components 1.12 (and with it AndroidX). Bottom navigation Home, History, Settings; the bubble is drawn (BubbleView) instead of a text label.
+- 2026-11-14: Reliability pass. The gateway sends audio to a speech provider twice before moving on (not after a missing key or a timeout). Command Mode with nothing heard answers 422 instead of editing the selection. On the Mac, pressing any other key while the dictate key is held cancels the recording silently, so Right Command + C stays a shortcut; a locked hands-free recording is not affected. Android treats a refused connection as offline and waits 90 s for long recordings. None of the Mac and Android changes has been tried with real keys or a real phone.
 - 2026-11-11: Local secrets: `worker/.dev.vars` and `.env`, both git-ignored.
 
 ## Phase 0 voice test results
@@ -84,10 +85,8 @@ Scribe needed: —
 - Workers AI Whisper does not reliably reach one second from the test location. Options: accept, or make a faster provider the default.
 - ElevenLabs keeps audio by default; zero retention is enterprise only. That conflicts with the privacy goal if Scribe becomes a default. Keyterms add a 20% surcharge. The `keyterms` wire format (repeated form fields) is a guess from the docs.
 - Maximum audio size per Workers AI request. Not measured.
-- No rate limit on the Worker (plan §11 lists one).
 - Private mode does not apply the dictionary, snippets or app tone (they live on the gateway).
 - Android: microphone service may not restart by itself after a reboot until the app is opened. Sideloaded apps may need "Allow restricted settings" before Accessibility can be enabled. Neither verified on a real phone.
-- Android has no Command Mode and no history switch.
 
 ## Next step
 The user runs the Phase 0 voice test with their own recordings, then walks the gates in order (see README "Testing each phase"), tagging `phase-N` as each passes.
