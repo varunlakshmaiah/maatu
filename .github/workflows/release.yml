@@ -66,6 +66,6 @@ jobs:
 
           **Android:** download the APK on the phone and open it; allow installing from your browser when asked.
 
-          Both apps need your own gateway first: see the README's quick start.
+          Both apps need your own gateway first: see the README's quick start. What changed: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
           NOTES
           )"

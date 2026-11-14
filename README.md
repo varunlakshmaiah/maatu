@@ -87,7 +87,7 @@ The gateway runs on Cloudflare's free plan, which covers personal use. Workers A
 
 ## Status
 
-Young and lightly tested: the gateway has unit tests and CI builds both apps, but most features have been used by one person. See the [roadmap](docs/roadmap.md) for what is verified and what is next. Bug reports are very welcome.
+Young and lightly tested: the gateway has unit tests and CI builds both apps, but most features have been used by one person. See the [roadmap](docs/roadmap.md) for what is verified and what is next, and the [changelog](CHANGELOG.md) for what changed in each release. Bug reports are very welcome.
 
 ## Contributing and security
 
