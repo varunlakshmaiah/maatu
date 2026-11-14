@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -272,6 +273,11 @@ class MaatuService : AccessibilityService() {
     }
 
     private fun insert(text: String) {
+        // Android 13 and later: type through the field's own input connection, as a keyboard does. The text goes in
+        // at the cursor and replaces a selection; formatting and the rest of the field are left alone.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            inputMethod?.currentInputConnection?.let { return it.commitText(text, 1, null) }
+        }
         val field = focusedField()
         // Password fields report dots instead of their text, so rewriting the text would destroy it.
         if (field != null && !field.isPassword) {

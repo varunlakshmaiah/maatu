@@ -33,17 +33,18 @@ check "no crash in the log" '! adb logcat -d | grep "FATAL EXCEPTION.*\|Process:
 check "accessibility service is bound" 'adb shell dumpsys accessibility | grep "label=Maatu"'
 check "bubble window exists" 'adb shell dumpsys window windows | grep "u0 app.maatu}"'
 
-# The setup screen's own "Try it here" field should bring the bubble up.
+# The home screen's own "Try it" field should bring the bubble up.
 adb shell input swipe 500 1500 500 500 >/dev/null
 sleep 1
-field=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | grep 'Try it here' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -c '0-9' ' ')
-if [ -n "$field" ]; then
+field=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | grep 'hint="Tap here' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -c '0-9' ' ' || true)
+# Blank when the field is not on screen: then the check is skipped, loudly.
+if [ -n "${field// /}" ]; then
   # shellcheck disable=SC2086
   set -- $field
   adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
   sleep 2
   check "bubble shows on a focused field" 'adb shell dumpsys window windows | grep -A12 "u0 app.maatu}" | grep "mViewVisibility=0x0"'
 else
-  echo "skip  could not find the test field on screen"
+  echo "FAIL  could not find the test field on screen"; fail=1
 fi
 exit $fail

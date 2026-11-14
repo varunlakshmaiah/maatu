@@ -14,8 +14,8 @@ Built by Claude in one pass. "Built" means written, compiled and covered by what
 |---|---|---|
 | B1 Rate limit | Built, deployed | Unit test; binding live |
 | B2 Long audio | Built, deployed: WAV over 90 s is cut at quiet moments into 60 s pieces | Unit test; a 163 s file transcribed live in 3 pieces (about 20 s) |
-| B3 Mac logic tests | Built: `Maatu --self-test` | 8 checks pass |
-| B4 Android smoke test | Built: `scripts/android-smoke.sh` | 5 checks pass on the Android 17 emulator; record, stop and drag did not crash |
+| B3 Mac logic tests | Built: `Maatu --self-test` | 16 checks pass, including key handling |
+| B4 Android smoke test | Built: `scripts/android-smoke.sh`, run in CI | 5 checks pass on the API 37 emulator; record, stop and drag did not crash |
 | B5 CI | Built: `.github/workflows/ci.yml` | Runs on every push; passing |
 | B7 Diagnostics | Built on Mac (menu › Copy Diagnostics) | Compiles |
 | C1 Mode switching key | Built as one "tap to switch mode" key | Compiles. Separate shortcuts per mode: not built |
