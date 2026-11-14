@@ -36,18 +36,19 @@ check "no crash in the log" '! adb logcat -d | grep "FATAL EXCEPTION.*\|Process:
 check "accessibility service is bound" 'adb shell dumpsys accessibility | grep "Bound services:.*label=Maatu"'
 check "bubble window exists" 'adb shell dumpsys window windows | grep "u0 app.maatu}"'
 
-# The home screen's own "Try it" field should bring the bubble up. Scroll until it shows: on a fresh install the
-# setup steps above it are long, and on a small screen one swipe is not enough.
+# The home screen's own "Try it" field should bring the bubble up (older Android reports its hint as text).
+# Scroll until it shows: on a fresh install the setup steps above it are long, and on a small screen one swipe
+# is not enough.
 field=""
 # Swipe within the screen: the CI emulator is 320x640, a phone is several times taller.
 height=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
 for _ in $(seq 8); do
-  field=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | grep 'hint="Tap here' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -c '0-9' ' ' || true)
+  field=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | grep -E '(hint|text)="Tap here' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -c '0-9' ' ' || true)
   [ -n "${field// /}" ] && break
   adb shell input swipe 100 $((height * 7 / 10)) 100 $((height * 3 / 10)) >/dev/null
   sleep 1
 done
-# Blank when the field is not on screen: then the check is skipped, loudly.
+# Blank when the field never came on screen, which fails the run.
 if [ -n "${field// /}" ]; then
   # shellcheck disable=SC2086
   set -- $field
