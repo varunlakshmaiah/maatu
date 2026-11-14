@@ -77,10 +77,11 @@ Synthetic `say` voice, deployed Worker, after the cleanup model change:
 5 s English clip: 1.3–2.2 s end to end in the last runs (STT 0.8–1.3 s, cleanup 0.5–0.8 s); earlier the same day STT alone ran 1–4 s.
 STT time does not depend on audio length (1.7 s, 5.5 s and 20 s clips all cost 1–3 s). One 502 from Whisper in about 30 calls.
 
-English latency (the user's voice): —
-Kannada quality: —
-Mixed quality: —
-Scribe needed: —
+The user's own voice, 2026-11-14, deployed Worker v0.7.3, Cloudflare Whisper:
+English latency (the user's voice): 2.1 s at the gateway for a 5 s clip (STT 1.6 s, cleanup 0.5 s). Correct; cleanup fixed one mishearing ("dock" → "dog").
+Kannada quality: fails. Forced `kn`, Whisper hears the words but writes them in Latin letters ("Ivatto Shaniwara, Nala Banuwara" for ಇವತ್ತು ಶನಿವಾರ, ನಾಳೆ ಭಾನುವಾರ), 3.9–6.0 s for an 8 s clip. With `auto` or `mixed` it detects Hindi and writes Devanagari.
+Mixed quality: fails. English words are right, Kannada words come out as garbled Latin ("Jamsavardhi"); detected as `en`. 5.4 s for a 9 s clip.
+Scribe needed: yes, for Kannada and mixed (see Decisions, 2026-11-11). Needs an ElevenLabs key.
 
 ## Open questions
 - Workers AI Whisper does not reliably reach one second from the test location. Options: accept, or make a faster provider the default.
