@@ -23,4 +23,4 @@ body:
     id: language
     attributes:
       label: Language spoken
-      options: [English, Kannada, Mixed Kannada and English, Other]
+      options: [Auto-detect, English, Another language]

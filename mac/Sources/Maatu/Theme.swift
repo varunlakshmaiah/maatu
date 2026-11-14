@@ -44,18 +44,12 @@ enum Ink {
     static let pillHeld = Color(red: 0xE7 / 255, green: 0xA5 / 255, blue: 0x5A / 255)
 }
 
-/// ಮಾತು Maatu. The Kannada word is the name; the Latin spelling is how it is said.
+/// The name, set in the printed ink.
 struct Wordmark: View {
     var size: CGFloat = 17
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: size * 0.35) {
-            Text("ಮಾತು").font(.system(size: size * 1.18, weight: .semibold))
-            Text("Maatu").font(.system(size: size, weight: .semibold))
-        }
-        .foregroundStyle(Ink.text)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Maatu")
+        Text("Maatu").font(.system(size: size * 1.18, weight: .semibold)).foregroundStyle(Ink.text)
     }
 }
 

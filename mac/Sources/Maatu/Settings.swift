@@ -8,7 +8,6 @@ enum Settings {
         "dictateKey": HotKey.rightOption.rawValue,
         "commandKey": HotKey.rightCommand.rawValue,
         "language": "auto",
-        "altLanguage": "kn",
         "cleanup": "full",
         "historyOn": true,
         "privateMode": false,
@@ -29,7 +28,12 @@ enum Settings {
         "meetingTemplate": "",
     ]
 
-    static func register() { UserDefaults.standard.register(defaults: defaults) }
+    static func register() {
+        UserDefaults.standard.register(defaults: defaults)
+        // "Mixed" is gone: auto-detect covers speech in more than one language.
+        if string("language") == "mixed" { UserDefaults.standard.set("auto", forKey: "language") }
+        UserDefaults.standard.removeObject(forKey: "altLanguage")
+    }
     static func string(_ key: String) -> String { UserDefaults.standard.string(forKey: key) ?? "" }
     static func bool(_ key: String) -> Bool { UserDefaults.standard.bool(forKey: key) }
 

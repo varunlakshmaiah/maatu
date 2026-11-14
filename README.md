@@ -1,8 +1,6 @@
-# Maatu · ಮಾತು
+# Maatu
 
-**Private voice dictation for Mac and Android.** Hold a key or tap a bubble, speak, and cleaned-up text lands in whatever app you are typing in. Speak English, Kannada, or both in one sentence.
-
-*Maatu* (ಮಾತು) is Kannada for speech.
+**Private voice dictation for Mac and Android.** Hold a key or tap a bubble, speak, and cleaned-up text lands in whatever app you are typing in. Speak in your own language: Maatu detects it, or you pick it.
 
 <p align="center">
   <img src="docs/images/mac-panel.png" alt="The Mac menu bar panel: language, mode, last dictation and private mode" width="300">
@@ -14,7 +12,7 @@
 </p>
 
 - **Yours end to end.** It runs on your own free Cloudflare Worker. No accounts, no subscription, no telemetry. Audio is never stored anywhere.
-- **Kannada as a first language.** Kannada, English and mixed Kannada–English speech, plus Hindi, Tamil, Telugu, Malayalam, Marathi, Bengali and more.
+- **Many languages.** Auto-detect by default, or pick from English, Spanish, French, German, Portuguese, Hindi, Japanese, Chinese and a dozen more. Any language code your speech provider supports works.
 - **Finished text, not a transcript.** Filler words go, your corrections are kept ("at five, no, six" becomes "at six"), punctuation and lists are added, and the tone fits the app: casual in chat, formal in mail, exact in code.
 - **Choose your models.** Free Workers AI by default. Add a key to use Groq, ElevenLabs, OpenAI or any OpenAI-compatible speech server, and Claude, Gemini, OpenAI or Groq for cleanup. Each one falls back to the next.
 - **Private mode.** Speech is turned into text on the Mac or phone itself, with nothing sent anywhere.
@@ -58,7 +56,7 @@ The script signs you in to Cloudflare, creates the database, deploys the gateway
 
 ### Adding providers
 
-Open **Settings › Gateway** on the Mac, or **Settings › Providers and API keys** on Android. Paste a key, switch the provider on, and move it up the list with the arrows. ElevenLabs is recommended for Kannada; Groq answers fastest.
+Open **Settings › Gateway** on the Mac, or **Settings › Providers and API keys** on Android. Paste a key, switch the provider on, and move it up the list with the arrows. Groq answers fastest; ElevenLabs is a second model to fall back on.
 
 ## Costs
 

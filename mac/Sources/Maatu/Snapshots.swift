@@ -11,7 +11,7 @@ enum Snapshots {
         let sample = Date().addingTimeInterval(-90)
         let screens: [(String, AnyView, CGSize)] = [
             ("postmark", AnyView(HStack(spacing: 30) {
-                Postmark(destination: "WhatsApp", date: sample, size: 180, caption: "ಕನ್ನಡ")
+                Postmark(destination: "WhatsApp", date: sample, size: 180, caption: "ESPAÑOL")
                 Postmark(destination: "Slack", date: sample, size: 56, caption: "ENGLISH")
                 Postmark(destination: "Terminal", date: sample, size: 34)
             }.padding(30).paper()), CGSize(width: 520, height: 260)),

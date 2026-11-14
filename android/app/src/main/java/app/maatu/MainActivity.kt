@@ -133,18 +133,8 @@ class MainActivity : AppCompatActivity() {
         add(statusLine(if (missing.isEmpty()) getString(R.string.ready_tap_the_bubble_in) else getString(R.string.a_few_steps_before_the), missing.isEmpty()))
         if (missing.isNotEmpty()) add(setupCard())
 
-        add(sectionTitle(getString(R.string.speak_in)))
-        val languages = ChipGroup(this@MainActivity).apply {
-            isSingleSelection = true
-            isSelectionRequired = true
-            val current = Prefs.language(this@MainActivity)
-            val options = listOf("auto" to getString(R.string.auto), "en" to getString(R.string.english), "kn" to getString(R.string.kannada_native), "mixed" to getString(R.string.mixed)) +
-                (if (current !in Prefs.LANGUAGES) listOf(current to languageLabel(current)) else emptyList())
-            for ((code, label) in options) {
-                addView(choiceChip(label, code == current) { Prefs.setLanguage(this@MainActivity, code) })
-            }
-        }
-        add(languages)
+        add(sectionTitle(getString(R.string.language)))
+        add(languageField {})
         add(caption(getString(R.string.long_press_the_bubble_to)))
 
         add(sectionTitle(getString(R.string.mode)))
@@ -411,19 +401,7 @@ class MainActivity : AppCompatActivity() {
             cleanupNote.text = cleanupText(it)
         })
         add(cleanupNote)
-        add(TextInputLayout(this@MainActivity, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
-            hint = getString(R.string.language)
-            val codes = Prefs.ALL_LANGUAGES
-            val view = MaterialAutoCompleteTextView(context).apply {
-                inputType = InputType.TYPE_NULL
-                setSimpleItems(codes.map { languageLabel(it) }.toTypedArray())
-                setText(languageLabel(Prefs.language(this@MainActivity)), false)
-                setOnItemClickListener { _, _, position, _ ->
-                    Prefs.setLanguage(this@MainActivity, codes[position])
-                    refreshPack()
-                }
-            }
-            addView(view)
+        add(languageField { refreshPack() }.apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (16 * dp).toInt() }
         })
         add(switchRow(getString(R.string.keep_a_text_history), getString(R.string.text_only_on_your_gateway), Prefs.historyOn(this@MainActivity)) { Prefs.setHistoryOn(this@MainActivity, it) })
@@ -479,11 +457,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun languageLabel(code: String) = mapOf(
-        "auto" to getString(R.string.auto_detect), "en" to getString(R.string.english), "kn" to getString(R.string.kannada_both), "mixed" to getString(R.string.mixed_kannada_and_english), "hi" to getString(R.string.hindi),
-        "ta" to getString(R.string.tamil), "te" to getString(R.string.telugu), "ml" to getString(R.string.malayalam), "mr" to getString(R.string.marathi), "bn" to getString(R.string.bengali),
-        "es" to getString(R.string.spanish), "fr" to getString(R.string.french), "de" to getString(R.string.german), "ja" to "日本語",
-    ).getOrElse(code) { code.uppercase() }
+    private fun languageLabel(code: String) =
+        if (code == "auto") getString(R.string.auto_detect) else Prefs.LANGUAGE_NAMES[code] ?: code.uppercase()
+
+    /** The language dropdown, on Home and in Settings. A code not in the list (saved earlier) still shows. */
+    private fun languageField(onPick: () -> Unit) = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle).apply {
+        hint = getString(R.string.language)
+        val codes = Prefs.LANGUAGES
+        addView(MaterialAutoCompleteTextView(context).apply {
+            inputType = InputType.TYPE_NULL
+            setSimpleItems(codes.map { languageLabel(it) }.toTypedArray())
+            setText(languageLabel(Prefs.language(this@MainActivity)), false)
+            setOnItemClickListener { _, _, position, _ ->
+                Prefs.setLanguage(this@MainActivity, codes[position])
+                onPick()
+            }
+        })
+    }
 
     private fun appLabel(id: String): String {
         if (id.isBlank() || id == "null") return getString(R.string.unknown_app)

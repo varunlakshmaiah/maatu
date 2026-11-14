@@ -53,7 +53,7 @@ internal data class Provider(val id: String, val name: String, val about: String
 internal val MainActivity.speechProviders get() = listOf(
     Provider("cloudflare", getString(R.string.cloudflare_whisper), getString(R.string.free_runs_on_your_worker)),
     Provider("groq", getString(R.string.groq_whisper), getString(R.string.the_quickest_to_answer)),
-    Provider("elevenlabs", getString(R.string.elevenlabs_scribe), getString(R.string.recommended_for_kannada)),
+    Provider("elevenlabs", getString(R.string.elevenlabs_scribe), getString(R.string.a_second_speech_model)),
     Provider("openai", getString(R.string.openai_compatible), getString(R.string.openai_or_any_server_with), keyStatus = "openai_stt"),
 )
 
@@ -103,7 +103,7 @@ internal fun MainActivity.providersPage(): View = page {
         return@page
     }
     val keys = settings.optJSONObject("keys")
-    for ((setting, title) in listOf("providers_en" to getString(R.string.english_and_auto_detect), "providers_kn" to getString(R.string.kannada_and_mixed))) {
+    for ((setting, title) in listOf("providers" to getString(R.string.speech_providers))) {
         add(sectionTitle(title))
         val order = settings.optString(setting).split(",").map { it.trim() }.filter { it.isNotEmpty() }
         add(card {

@@ -350,7 +350,7 @@ class MaatuService : AccessibilityService() {
     }
 
     private fun languageName(code: String) =
-        mapOf("auto" to getString(R.string.any_language), "en" to getString(R.string.english), "kn" to getString(R.string.kannada_name), "mixed" to getString(R.string.kannada_and_english)).getOrElse(code) { code }
+        if (code == "auto") getString(R.string.any_language) else Prefs.LANGUAGE_NAMES[code] ?: code
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }

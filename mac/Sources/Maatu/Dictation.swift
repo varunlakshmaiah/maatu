@@ -22,8 +22,7 @@ final class Dictation: ObservableObject {
 
     /// Language codes as the indicator and menus print them.
     nonisolated static func languageName(_ code: String) -> String {
-        ["auto": "Auto", "en": "English", "kn": "ಕನ್ನಡ", "mixed": "Mixed", "hi": "हिन्दी", "ta": "தமிழ்", "te": "తెలుగు", "ml": "മലയാളം",
-         "mr": "मराठी", "bn": "বাংলা", "es": "Español", "fr": "Français", "de": "Deutsch", "ja": "日本語"][code] ?? code.uppercased()
+        languages.first { $0.0 == code }?.1 ?? code.uppercased()
     }
 
     /// How the current recording ends: on key release, on a second tap that may still come, or on the next key press.
@@ -66,7 +65,7 @@ final class Dictation: ObservableObject {
     private var meter: Task<Void, Never>?
 
     func start() {
-        hotKeys.onDown = { [weak self] key, shift in self?.keyDown(key, shift: shift) }
+        hotKeys.onDown = { [weak self] key in self?.keyDown(key) }
         hotKeys.onUp = { [weak self] control in self?.keyUp(control: control) }
         hotKeys.onEscape = { [weak self] in self?.cancel() }
         // Right Command + C is a shortcut, not a dictation. A locked hands-free recording keeps going while the user types.
@@ -93,7 +92,7 @@ final class Dictation: ObservableObject {
 
     private var isRecording: Bool { if case .recording = phase { true } else { false } }
 
-    private func keyDown(_ key: HotKey, shift: Bool) {
+    private func keyDown(_ key: HotKey) {
         if isRecording {
             // A second press: either the second tap that locks hands-free, or the press that ends a locked recording.
             ignoreNextRelease = true
@@ -108,7 +107,7 @@ final class Dictation: ObservableObject {
         }
         guard phase != .working else { return }
         let isCommand = key.rawValue == UserDefaults.standard.integer(forKey: "commandKey")
-        begin(command: isCommand, alternate: shift)
+        begin(command: isCommand)
     }
 
     private func keyUp(control: Bool) {
@@ -127,7 +126,7 @@ final class Dictation: ObservableObject {
     /// Deep links and the menu: start, or finish what is running.
     func toggle() {
         if isRecording { finish() } else if phase != .working {
-            begin(command: false, alternate: false)
+            begin(command: false)
             hold = .locked
         }
     }
@@ -136,12 +135,12 @@ final class Dictation: ObservableObject {
 
     // MARK: Recording
 
-    private func begin(command: Bool, alternate: Bool) {
+    private func begin(command: Bool) {
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return fail(MaatuError.noMicrophone) }
         guard AXIsProcessTrusted() else { return fail(MaatuError.noAccessibility) }
         learnFromLastPaste()
         self.command = command
-        language = Settings.string(alternate ? "altLanguage" : "language")
+        language = Settings.string("language")
         app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         appName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app"
         field = Settings.bool("useContext") || command ? Context.field() : nil

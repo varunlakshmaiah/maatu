@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes Localizations/en.lproj/Localizable.strings: every text the Mac app shows, for translators to copy.
-# Usage: mac/strings.sh. To translate, copy en.lproj to <language>.lproj (kn.lproj, hi.lproj…) and change the
+# Usage: mac/strings.sh. To translate, copy en.lproj to <language>.lproj (es.lproj, de.lproj…) and change the
 # right-hand side of each line; build.sh puts every .lproj folder into the app.
 set -euo pipefail
 cd "$(dirname "$0")"

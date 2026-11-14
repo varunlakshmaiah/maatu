@@ -28,8 +28,7 @@ const logError = (what: string) => (err: unknown) => console.error(`${what} fail
 // ---- settings ----
 
 const settingDefaults = (env: Env): Settings => ({
-  providers_en: env.PROVIDERS_EN,
-  providers_kn: env.PROVIDERS_KN,
+  providers: env.PROVIDERS,
   cleanup_model: "", // empty = the built-in default
   retention_days: "0", // 0 = keep history forever
   style_personal: "casual",
@@ -77,8 +76,7 @@ export function withKeys(env: Env, settings: Settings): Env {
 
 const isProviderList = (v: string) => v.split(",").every((name) => name.trim() in PROVIDERS);
 const SETTING_RULES: Record<string, (value: string) => boolean> = {
-  providers_en: isProviderList,
-  providers_kn: isProviderList,
+  providers: isProviderList,
   cleanup_model: (v) => v === "" || v.startsWith("@cf/") || MODEL_HOSTS.some((host) => v.startsWith(`${host}:`) && v.length > host.length + 1),
   voice_samples: (v) => v.length <= 4000,
   client_prefs: (v) => v.length <= 8000,
@@ -107,6 +105,10 @@ export async function loadContext(env: Env, app: string | null, site: string | n
       env.DB.prepare("SELECT key, value FROM settings"),
     ]);
     for (const row of stored.results as { key: string; value: string }[]) settings[row.key] = row.value;
+    // Before 0.8 the order was saved per language; the English one becomes the order for every language.
+    if (settings.providers_en && !(stored.results as { key: string }[]).some((row) => row.key === "providers")) settings.providers = settings.providers_en;
+    delete settings.providers_en;
+    delete settings.providers_kn;
     for (const name of SECRET_NAMES) if (settings[name]) settings[name] = await unseal(env, settings[name]);
     return {
       terms: terms.results as unknown as Term[],

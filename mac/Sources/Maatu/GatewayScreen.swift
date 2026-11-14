@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 // App-local preferences that "Save to gateway" carries to another Mac. Never the token or the endpoint.
 private let syncedKeys = [
-    "dictateKey", "commandKey", "cycleKey", "mouseButton", "language", "altLanguage", "cleanup", "historyOn", "sounds", "lowerVolume",
+    "dictateKey", "commandKey", "cycleKey", "mouseButton", "language", "cleanup", "historyOn", "sounds", "lowerVolume",
     "autoSend", "typeInsteadOfPaste", "useContext", "detectSite", "learnCorrections", "ollamaCleanup", "ollamaModel", "localModel", "meetingTemplate",
 ]
 
@@ -35,7 +35,7 @@ private struct Provider {
 private let speechProviders = [
     Provider(id: "cloudflare", name: "Cloudflare Whisper", about: "Free, runs on your Worker", secret: nil),
     Provider(id: "groq", name: "Groq Whisper", about: "The quickest to answer", secret: "GROQ_API_KEY"),
-    Provider(id: "elevenlabs", name: "ElevenLabs Scribe", about: "Recommended for Kannada", secret: "ELEVENLABS_API_KEY"),
+    Provider(id: "elevenlabs", name: "ElevenLabs Scribe", about: "A second speech model to fall back on", secret: "ELEVENLABS_API_KEY"),
     Provider(id: "openai", name: "OpenAI-compatible", about: "OpenAI, or any server with the same API", secret: "OPENAI_STT_KEY", keyID: "openai_stt"),
 ]
 
@@ -94,8 +94,7 @@ struct GatewayScreen: View {
     }
 
     @ViewBuilder private var remote: some View {
-        SpeechOrder(title: "English and auto-detect", order: list("providers_en"), keys: state.keys) { save("providers_en", $0.joined(separator: ",")) }
-        SpeechOrder(title: "Kannada and mixed", order: list("providers_kn"), keys: state.keys) { save("providers_kn", $0.joined(separator: ",")) }
+        SpeechOrder(title: "Speech providers", order: list("providers"), keys: state.keys) { save("providers", $0.joined(separator: ",")) }
         cleanup
         apiKeys
         Section {

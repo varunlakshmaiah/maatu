@@ -12,7 +12,7 @@ Two native clients with separate design languages: a macOS menu bar app (SwiftUI
 
 ## Users
 
-One person: the developer, who dictates in English, Kannada and a mix of both, on a MacBook and an Android phone. They write code, chat in messaging apps, email, and take notes. They previously used Wispr Flow and want Maatu to replace it and Superwhisper.
+People who write all day on a Mac and an Android phone, in whatever language they speak: code, chat, email and notes. The first user, the developer, previously used Wispr Flow and wants Maatu to replace it and Superwhisper.
 
 ## Product Purpose
 
@@ -20,7 +20,7 @@ Hold a key or tap a bubble, speak, and cleaned-up text lands in whatever app has
 
 ## Positioning
 
-Private by construction and owned end to end: audio is never stored anywhere, the gateway is the user's own Cloudflare Worker, and every model, prompt and provider is a setting the user controls. Kannada and mixed Kannada–English speech are first-class, not an afterthought. The same endpoint serves the user's own agents.
+Private by construction and owned end to end: audio is never stored anywhere, the gateway is the user's own Cloudflare Worker, and every model, prompt and provider is a setting the user controls. Any language the speech model knows works, detected automatically. The same endpoint serves the user's own agents.
 
 ## Operating Context
 
@@ -32,7 +32,7 @@ Private by construction and owned end to end: audio is never stored anywhere, th
 ## Capabilities and Constraints
 
 - Dictate (push-to-talk, double-tap hands-free, Esc cancel, retry, auto-send), Command Mode (speak an edit to selected text), modes with their own instructions, automatic tone by app, dictionary with learning, snippets, history with search and redo, stats, notes, meetings with summaries, file transcription, private on-device mode on the Mac.
-- Languages: English, Kannada, mixed, auto-detect, and ten more codes.
+- Languages: auto-detect by default, nineteen languages in the pickers, and any other code the speech provider supports.
 - Audio is held in memory only. History is text only and optional. Transcript text never goes to logs.
 - The Mac app must build with `swift build` alone: no Xcode, no asset catalogs, no SwiftUI macros that need Xcode's plugins (`@State` is replaced by observable objects for that reason).
 - The Android app's only dependency is Google's Material Components library (with the AndroidX it brings).
@@ -40,7 +40,7 @@ Private by construction and owned end to end: audio is never stored anywhere, th
 
 ## Brand Commitments
 
-- Name: **Maatu**, from ಮಾತು, Kannada for speech. The Kannada script is part of the name's meaning.
+- Name: **Maatu**, written in Latin letters everywhere.
 - No logo, palette or typeface exists yet.
 
 ## Evidence on Hand
@@ -53,7 +53,7 @@ Private by construction and owned end to end: audio is never stored anywhere, th
 1. The tool disappears into the task: the best interaction is one the user does not look at.
 2. Every state is legible at a glance: listening, working, done, failed, and why.
 3. Privacy is visible, not promised: the interface says where audio goes and what is kept.
-4. Two languages, one voice: Kannada and English are equal citizens in every label, sample and control.
+4. Every language is first-class: auto-detect is the default, each language is named in its own script, and nothing assumes English.
 5. Power without ceremony: advanced controls exist, but the first screen is the common path.
 
 ## Accessibility & Inclusion

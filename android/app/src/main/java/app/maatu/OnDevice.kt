@@ -26,11 +26,19 @@ object OnDevice {
 
     fun supported(context: Context) = Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
-    /** The recognizer locale for a Maatu language. Mixed speech goes to the Kannada model, which keeps English words. Auto uses the phone's language. */
-    fun locale(language: String): String? = mapOf(
-        "en" to "en-IN", "kn" to "kn-IN", "mixed" to "kn-IN", "hi" to "hi-IN", "ta" to "ta-IN", "te" to "te-IN", "ml" to "ml-IN",
-        "mr" to "mr-IN", "bn" to "bn-IN", "es" to "es-ES", "fr" to "fr-FR", "de" to "de-DE", "ja" to "ja-JP",
-    )[language]
+    /**
+     * The recognizer locale for a Maatu language. Auto uses the phone's language. The phone's own region wins for its
+     * own language (English on an Indian phone stays en-IN); otherwise the most common region.
+     */
+    fun locale(language: String): String? {
+        if (language == "auto") return null
+        java.util.Locale.getDefault().takeIf { it.language == language }?.let { return it.toLanguageTag() }
+        return mapOf(
+            "en" to "en-US", "es" to "es-ES", "fr" to "fr-FR", "de" to "de-DE", "it" to "it-IT", "pt" to "pt-BR", "nl" to "nl-NL",
+            "pl" to "pl-PL", "sv" to "sv-SE", "tr" to "tr-TR", "ru" to "ru-RU", "uk" to "uk-UA", "ar" to "ar-SA", "hi" to "hi-IN",
+            "id" to "id-ID", "vi" to "vi-VN", "ja" to "ja-JP", "ko" to "ko-KR", "zh" to "zh-CN",
+        )[language] ?: language
+    }
 
     private fun intent(language: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)

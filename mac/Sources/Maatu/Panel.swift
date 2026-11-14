@@ -109,18 +109,12 @@ struct MenuPanel: View {
 
     private var choices: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Speak in").font(.callout.weight(.medium)).foregroundStyle(Ink.secondary)
-                Picker("Speak in", selection: $language) {
-                    Text("Auto").tag("auto")
-                    Text("English").tag("en")
-                    Text("ಕನ್ನಡ").tag("kn")
-                    Text("Mixed").tag("mixed")
-                    // A language chosen in Settings stays visible here instead of looking unselected.
-                    if !["auto", "en", "kn", "mixed"].contains(language) { Text(Dictation.languageName(language)).tag(language) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+            HStack {
+                Text("Language").font(.callout.weight(.medium)).foregroundStyle(Ink.secondary)
+                Spacer()
+                LanguagePicker(title: "Language", selection: $language)
+                    .labelsHidden()
+                    .fixedSize()
             }
             HStack {
                 Text("Mode").font(.callout.weight(.medium)).foregroundStyle(Ink.secondary)

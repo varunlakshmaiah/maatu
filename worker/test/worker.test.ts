@@ -15,8 +15,7 @@ function makeEnv(raw: string, llm: (inputs: any) => Promise<unknown> = async () 
     AUTH_TOKEN: "secret",
     AI: { run },
     DB: fakeD1(),
-    PROVIDERS_EN: "cloudflare,elevenlabs",
-    PROVIDERS_KN: "cloudflare,elevenlabs",
+    PROVIDERS: "cloudflare,elevenlabs",
   } as unknown as Env;
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p) } as unknown as ExecutionContext;
@@ -134,31 +133,34 @@ describe("gateway", () => {
 
 describe("providers", () => {
   const scribe = (text: string) =>
-    vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text, language_code: "kan" }));
+    vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text, language_code: "spa" }));
 
   it("falls back to ElevenLabs when Cloudflare fails", async () => {
     const { env, call, run } = makeEnv(RAW);
     run.mockRejectedValue(new Error("whisper down"));
     (env as any).ELEVENLABS_API_KEY = "el-key";
-    const fetchMock = scribe("ನಮಸ್ಕಾರ");
+    const fetchMock = scribe("Hola");
     vi.stubGlobal("fetch", fetchMock);
-    const res = await call(post("/dictate", { audio: audio(), language: "kn", cleanup: "off" }));
-    expect(await res.json()).toMatchObject({ raw: "ನಮಸ್ಕಾರ", provider: "elevenlabs", language: "kn" });
+    const res = await call(post("/dictate", { audio: audio(), language: "es", cleanup: "off" }));
+    expect(await res.json()).toMatchObject({ raw: "Hola", provider: "elevenlabs", language: "es" });
     const init = fetchMock.mock.calls[0][1];
     expect((init.headers as Record<string, string>)["xi-api-key"]).toBe("el-key");
-    expect((init.body as FormData).get("language_code")).toBe("kan");
+    expect((init.body as FormData).get("language_code")).toBe("spa");
   });
 
   it("uses the configured order, and survives one provider being disabled", async () => {
     const { env, call, run } = makeEnv(RAW);
     (env as any).ELEVENLABS_API_KEY = "el-key";
-    (env as any).PROVIDERS_KN = "elevenlabs";
-    vi.stubGlobal("fetch", scribe("ನಮಸ್ಕಾರ"));
-    const kn = await call(post("/dictate", { audio: audio(), language: "mixed", cleanup: "off" }));
-    expect(await kn.json()).toMatchObject({ provider: "elevenlabs" });
+    (env as any).PROVIDERS = "elevenlabs";
+    const fetchMock = scribe("Hola");
+    vi.stubGlobal("fetch", fetchMock);
+    // `mixed` from an app before 0.8 is auto-detect: no language is forced.
+    const old = await call(post("/dictate", { audio: audio(), language: "mixed", cleanup: "off" }));
+    expect(await old.json()).toMatchObject({ provider: "elevenlabs" });
+    expect((fetchMock.mock.calls[0][1].body as FormData).get("language_code")).toBeNull();
     expect(run).not.toHaveBeenCalled();
 
-    (env as any).PROVIDERS_EN = "cloudflare";
+    (env as any).PROVIDERS = "cloudflare";
     const en = await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }));
     expect(await en.json()).toMatchObject({ provider: "cloudflare" });
   });
@@ -295,17 +297,17 @@ describe("modes, styles, context and settings", () => {
     expect(await byId.json()).toMatchObject({ mode: "Mail", text: "Hi,\n\nthere" });
     expect(system(run)).toContain("Format the dictation as an email");
 
-    const created = await call(api("POST", "/modes", { name: "Standup", instructions: "Write as three bullets.", apps: "linear.app, com.example.app", language: "kn" }));
+    const created = await call(api("POST", "/modes", { name: "Standup", instructions: "Write as three bullets.", apps: "linear.app, com.example.app", language: "es" }));
     expect(created.status).toBe(201);
     const bySite = await call(post("/dictate", { audio: audio(), site: "linear.app" }));
     expect(await bySite.json()).toMatchObject({ mode: "Standup" });
     // The mode's language overrides the client's.
-    expect(run.mock.calls.at(-2)![1]).toMatchObject({ language: "kn" });
+    expect(run.mock.calls.at(-2)![1]).toMatchObject({ language: "es" });
     expect(await (await call(post("/dictate", { audio: audio(), app: "com.other", cleanup: "off" }))).json()).toMatchObject({ mode: null, text: "hi there" });
   });
 
   it("translates in a translate mode", async () => {
-    const { call, run } = makeEnv("ನಮಸ್ಕಾರ", async () => ({ response: "Hello" }));
+    const { call, run } = makeEnv("Hola", async () => ({ response: "Hello" }));
     const modes = (await (await call(api("GET", "/modes"))).json()) as { id: number; name: string }[];
     const res = await call(post("/dictate", { audio: audio(), mode_id: String(modes.find((m) => m.name === "To English")!.id) }));
     expect(await res.json()).toMatchObject({ text: "Hello" });
@@ -336,22 +338,31 @@ describe("modes, styles, context and settings", () => {
 
   it("validates and applies settings, including the provider order", async () => {
     const { env, call, run } = makeEnv(RAW);
-    expect((await call(api("PUT", "/settings", { providers_en: "cloudflare,nope" }))).status).toBe(400);
+    expect((await call(api("PUT", "/settings", { providers: "cloudflare,nope" }))).status).toBe(400);
     expect((await call(api("PUT", "/settings", { cleanup_model: "gpt" }))).status).toBe(400);
     expect((await call(api("PUT", "/settings", { unknown: "1" }))).status).toBe(400);
     (env as any).GROQ_API_KEY = "gk";
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "from groq", language: "English" }));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await (await call(api("PUT", "/settings", { providers_en: "groq,cloudflare" }))).json()).toMatchObject({ providers_en: "groq,cloudflare", style_email: "formal", keys: { cloudflare: true, groq: true, elevenlabs: false } });
+    expect(await (await call(api("PUT", "/settings", { providers: "groq,cloudflare" }))).json()).toMatchObject({ providers: "groq,cloudflare", style_email: "formal", keys: { cloudflare: true, groq: true, elevenlabs: false } });
     expect(await (await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }))).json()).toMatchObject({ raw: "from groq", provider: "groq", language: "en" });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("carries over the English provider order saved before 0.8", async () => {
+    const { env, call } = makeEnv(RAW);
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('providers_en', 'groq,cloudflare'), ('providers_kn', 'elevenlabs')").run();
+    const settings = await (await call(api("GET", "/settings"))).json();
+    expect(settings).toMatchObject({ providers: "groq,cloudflare" });
+    expect(settings).not.toHaveProperty("providers_en");
+    expect(settings).not.toHaveProperty("providers_kn");
   });
 
   it("keeps keys saved from the app private and uses them over the Worker's", async () => {
     const { env, call } = makeEnv(RAW);
     (env as any).GROQ_API_KEY = "from-worker";
     expect((await call(api("PUT", "/settings", { GROQ_API_KEY: "has space" }))).status).toBe(400);
-    const saved = await (await call(api("PUT", "/settings", { GROQ_API_KEY: "from-app", providers_en: "groq" }))).json();
+    const saved = await (await call(api("PUT", "/settings", { GROQ_API_KEY: "from-app", providers: "groq" }))).json();
     expect(JSON.stringify(saved)).not.toContain("from-app");
     expect(saved).toMatchObject({ keys: { groq: true }, saved_keys: ["GROQ_API_KEY"] });
     // Encrypted at rest: the database never holds the key itself.
@@ -375,7 +386,7 @@ describe("modes, styles, context and settings", () => {
     (env as any).OPENAI_API_KEY = "openai-key";
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "from custom" }));
     vi.stubGlobal("fetch", fetchMock);
-    await call(api("PUT", "/settings", { providers_en: "openai,cloudflare", OPENAI_STT_URL: "https://stt.example.com/v1/audio/transcriptions", OPENAI_STT_MODEL: "big-whisper" }));
+    await call(api("PUT", "/settings", { providers: "openai,cloudflare", OPENAI_STT_URL: "https://stt.example.com/v1/audio/transcriptions", OPENAI_STT_MODEL: "big-whisper" }));
     // A custom address without its own key is skipped: cloudflare answers.
     expect(await (await call(post("/dictate", { audio: audio(), language: "en", cleanup: "off" }))).json()).toMatchObject({ provider: "cloudflare" });
     expect(fetchMock).not.toHaveBeenCalled();

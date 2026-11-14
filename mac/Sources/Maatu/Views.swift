@@ -4,10 +4,12 @@ import SwiftUI
 // Shared pieces of the Mac app's windows. Each window lives in its own file:
 // Panel.swift (menu bar), SettingsScreen.swift, LibraryScreen.swift, Welcome.swift.
 
+/// Auto-detect, then each language in its own name. The gateway accepts any other two- or three-letter code too.
 let languages = [
-    ("auto", "Auto-detect"), ("en", "English"), ("kn", "ಕನ್ನಡ Kannada"), ("mixed", "Mixed Kannada and English"),
-    ("hi", "हिन्दी Hindi"), ("ta", "தமிழ் Tamil"), ("te", "తెలుగు Telugu"), ("ml", "മലയാളം Malayalam"), ("mr", "मराठी Marathi"),
-    ("bn", "বাংলা Bengali"), ("es", "Español"), ("fr", "Français"), ("de", "Deutsch"), ("ja", "日本語"),
+    ("auto", "Auto-detect"), ("en", "English"), ("es", "Español"), ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"),
+    ("pt", "Português"), ("nl", "Nederlands"), ("pl", "Polski"), ("sv", "Svenska"), ("tr", "Türkçe"), ("ru", "Русский"),
+    ("uk", "Українська"), ("ar", "العربية"), ("hi", "हिन्दी"), ("id", "Bahasa Indonesia"), ("vi", "Tiếng Việt"),
+    ("ja", "日本語"), ("ko", "한국어"), ("zh", "中文"),
 ]
 let styles = [("casual", "Casual"), ("neutral", "Neutral"), ("formal", "Formal"), ("code", "Code")]
 
@@ -17,6 +19,8 @@ struct LanguagePicker: View {
     var body: some View {
         Picker(title, selection: $selection) {
             ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
+            // A code saved earlier, or not in the list, stays visible instead of looking unselected.
+            if !languages.contains(where: { $0.0 == selection }) { Text(Dictation.languageName(selection)).tag(selection) }
         }
     }
 }

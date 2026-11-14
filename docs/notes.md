@@ -83,6 +83,8 @@ Kannada quality: fails. Forced `kn`, Whisper hears the words but writes them in 
 Mixed quality: fails. English words are right, Kannada words come out as garbled Latin ("Jamsavardhi"); detected as `en`. 5.4 s for a 9 s clip.
 Scribe needed: yes, for Kannada and mixed (see Decisions, 2026-11-11). Needs an ElevenLabs key.
 
+- 2026-11-14: Maatu is a multilingual product, not a Kannada one (the user's decision, after Whisper failed the Kannada voice test). Auto-detect is the default and the pickers list nineteen languages in their own names; Kannada, "mixed" and the Shift second-language key are gone. One speech-provider order serves every language (`PROVIDERS` in the Worker config, `providers` in settings); a saved `providers_en` carries over, and `mixed` from older apps is treated as auto. The ಮಾತು wordmark is gone; the name Maatu and the inland-letter design stay.
+
 ## Open questions
 - Workers AI Whisper does not reliably reach one second from the test location. Options: accept, or make a faster provider the default.
 - ElevenLabs keeps audio by default; zero retention is enterprise only. That conflicts with the privacy goal if Scribe becomes a default. Keyterms add a 20% surcharge. The `keyterms` wire format (repeated form fields) is a guess from the docs.

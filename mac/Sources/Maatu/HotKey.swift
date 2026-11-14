@@ -33,7 +33,7 @@ enum HotKey: Int, CaseIterable, Identifiable {
 final class HotKeyMonitor {
     private var monitors: [Any] = []
     private var held: HotKey?
-    var onDown: (HotKey, _ shift: Bool) -> Void = { _, _ in }
+    var onDown: (HotKey) -> Void = { _ in }
     /// `control` is whether Control was down at release (send after pasting).
     var onUp: (_ control: Bool) -> Void = { _ in }
     var onEscape: () -> Void = {}
@@ -78,7 +78,7 @@ final class HotKeyMonitor {
         let button = UserDefaults.standard.integer(forKey: "mouseButton")
         guard button > 0, event.buttonNumber == button else { return }
         let dictate = HotKey(rawValue: UserDefaults.standard.integer(forKey: "dictateKey")) ?? .rightOption
-        if event.type == .otherMouseDown { onDown(dictate, false) } else { onUp(event.modifierFlags.contains(.control)) }
+        if event.type == .otherMouseDown { onDown(dictate) } else { onUp(event.modifierFlags.contains(.control)) }
     }
 
     func handle(_ event: NSEvent) {
@@ -99,6 +99,6 @@ final class HotKeyMonitor {
         guard let key = [dictate, command].first(where: { $0 != .none && $0.rawValue == Int(event.keyCode) }),
               key.isDown(in: event) else { return }
         held = key
-        onDown(key, key != .rightShift && event.modifierFlags.contains(.shift))
+        onDown(key)
     }
 }

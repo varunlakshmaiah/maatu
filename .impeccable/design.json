@@ -19,7 +19,7 @@
       "bubble-paper": { "role": "neutral", "displayName": "Bubble Paper", "canonical": "#E6EEF8", "note": "Same in both appearances." }
     },
     "typographyMeta": {
-      "wordmark": { "displayName": "Wordmark", "purpose": "ಮಾತು Maatu; Kannada at 1.18x the Latin size, baseline aligned." },
+      "wordmark": { "displayName": "Wordmark", "purpose": "Maatu, 600 weight, panel header and Android top app bar." },
       "postmark-time": { "displayName": "Postmark time", "purpose": "Postmark centre only; 0.19 of mark size with arcs, 0.27 without." },
       "postmark-arc": { "displayName": "Postmark arcs", "purpose": "Postmark arcs only; 0.11 to 0.12 of mark size, up to 16 caps." },
       "body": { "displayName": "Body", "purpose": "System body (Mac 13 pt, Android M3 BodyLarge/BodyMedium)." },
@@ -96,7 +96,7 @@
       "name": "Filter chip",
       "kind": "chip",
       "description": "Android Material 3 filter chip for language and mode; selected takes the letter-blue container.",
-      "html": "<span class=\"ds-chip ds-chip-on\">Auto</span> <span class=\"ds-chip\">English</span> <span class=\"ds-chip\">ಕನ್ನಡ</span>",
+      "html": "<span class=\"ds-chip ds-chip-on\">Auto</span> <span class=\"ds-chip\">English</span> <span class=\"ds-chip\">Español</span>",
       "css": ".ds-chip { display: inline-block; padding: 6px 16px; border-radius: 8px; border: 1px solid #7F93AF; color: #45597A; font: 500 14px Roboto, system-ui, sans-serif; } .ds-chip-on { background: #C9DAF3; color: #0E2550; border-color: transparent; } .ds-chip:hover { background: rgba(31,78,156,0.08); } .ds-chip:focus-visible { outline: 2px solid #1F4E9C; }"
     },
     {
@@ -113,7 +113,7 @@
     "keyCharacteristics": [
       "Paper ground, navy ink, one printed-blue tint; light and dark resolve per appearance from paired values.",
       "Postage red only while the microphone is live; burnt amber only for a held (failed) delivery.",
-      "System type throughout (SF, Roboto, the system Kannada face); condensed caps only on postmarks.",
+      "System type throughout (SF, Roboto); condensed caps only on postmarks.",
       "The postmark is the single decorative device, and it carries data.",
       "Floating surfaces are appearance-independent."
     ],
@@ -128,7 +128,7 @@
       "**Do** take every colour from Ink (Mac) or `res/values` and `res/values-night` colors (Android); light and dark are paired.",
       "**Do** use native controls and navigation; tint them printed blue.",
       "**Do** switch the postmark to its small form below 50 pt/dp and use the blank form for an empty slot.",
-      "**Do** set Kannada in the system Kannada face.",
+      "**Do** name each language in its own script (Español, 日本語), never translated.",
       "**Do** use a segmented Picker for Mac settings sections."
     ],
     "donts": [
