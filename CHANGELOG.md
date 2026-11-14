@@ -4,6 +4,9 @@ What changed in each release, newest first. Downloads are on the [releases page]
 
 ## Unreleased
 
+- Setup works on a brand-new Cloudflare account (it lets Cloudflare ask for your workers.dev address), runs on Windows, checks for Node.js 22, and ends with a plain message instead of a stack trace when something fails.
+- A wrong token now says "The token does not match your gateway" in both apps, and both apps call it the gateway address throughout.
+- README: a step-by-step quick start for people new to the terminal, current macOS steps for opening an app that is not notarised, Android install steps, and how to update.
 - Android releases are signed with a fixed key from now on, so later updates install over this one. Moving to the first signed release needs one last uninstall of a debug-signed Maatu.
 - `android/release-key.sh` works on a Mac without Java installed (it uses Android Studio's).
 - README: screenshots of Maatu in use (history in six languages, the dictation pill, the Android bubble over Messages), badges, and a social preview image.

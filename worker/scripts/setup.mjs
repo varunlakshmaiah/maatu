@@ -7,12 +7,24 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const CONFIG = "wrangler.jsonc";
 const say = (text) => console.log(`\n» ${text}`);
+// Windows starts npx through a shell; elsewhere it runs directly.
+const shell = process.platform === "win32";
+
+// Any failure ends with one plain line and where to get help, not a stack trace.
+process.on("uncaughtException", (error) => {
+  console.error(`\n✖ ${error.message}\nSee "Troubleshooting" in the README, or open an issue: https://github.com/varunlakshmaiah/maatu/issues`);
+  process.exit(1);
+});
+
+const [major] = process.versions.node.split(".").map(Number);
+if (major < 22) throw new Error(`Maatu needs Node.js 22 or later, and this is ${process.versions.node}. Install the LTS version from https://nodejs.org and run this again.`);
 
 /** Runs wrangler. Output is shown live; `capture` also returns it, for reading ids and URLs. */
 function wrangler(args, { capture = false, input } = {}) {
   const result = spawnSync("npx", ["wrangler", ...args], {
     encoding: "utf8",
     input,
+    shell,
     stdio: [input === undefined ? "inherit" : "pipe", capture ? "pipe" : "inherit", "inherit"],
   });
   if (capture && result.stdout) process.stdout.write(result.stdout);
@@ -21,7 +33,7 @@ function wrangler(args, { capture = false, input } = {}) {
 }
 
 say("Checking your Cloudflare login");
-if (spawnSync("npx", ["wrangler", "whoami"], { encoding: "utf8" }).stdout?.includes("not authenticated")) wrangler(["login"]);
+if (spawnSync("npx", ["wrangler", "whoami"], { encoding: "utf8", shell }).stdout?.includes("not authenticated")) wrangler(["login"]);
 
 if (!existsSync(CONFIG)) {
   copyFileSync("wrangler.example.jsonc", CONFIG);
@@ -49,7 +61,15 @@ say("Applying database migrations");
 wrangler(["d1", "migrations", "apply", "maatu", "--remote"]);
 
 say("Deploying the gateway");
-const deployed = wrangler(["deploy"], { capture: true });
+let deployed;
+try {
+  deployed = wrangler(["deploy"], { capture: true });
+} catch {
+  // A new Cloudflare account has no workers.dev address yet, and wrangler only offers to create one when it can ask.
+  say("Deploying again in this window, so Cloudflare can ask for your workers.dev address. Answer yes, then pick any name.");
+  wrangler(["deploy"]);
+  deployed = wrangler(["deploy"], { capture: true });
+}
 const url = deployed.match(/https:\/\/[^\s]+\.workers\.dev/)?.[0];
 
 let token = null;

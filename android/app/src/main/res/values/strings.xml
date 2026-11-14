@@ -50,6 +50,8 @@
     <string name="gateway">Gateway</string>
     <string name="gateway_address">Gateway address</string>
     <string name="gateway_error">Gateway error %1$d</string>
+    <string name="token_does_not_match">The token does not match your gateway. Enter it again under Settings.</string>
+    <string name="too_many_requests">Too many requests. Wait a minute and try again.</string>
     <string name="gateway_error_detail">Gateway error %1$d: %2$s</string>
     <string name="gateway_sent_an_unreadable_reply">Gateway sent an unreadable reply</string>
     <string name="gemini">Gemini</string>
@@ -91,7 +93,7 @@
     <string name="offline_unreachable">Offline: the gateway is unreachable</string>
     <string name="open">Open</string>
     <string name="open_maatu_and_allow_the">Open Maatu and allow the microphone</string>
-    <string name="open_maatu_and_set_the">Open Maatu and set the endpoint and token</string>
+    <string name="open_maatu_and_set_the">Open Maatu and enter your gateway address and token</string>
     <string name="openai">OpenAI</string>
     <string name="openai_compatible">OpenAI-compatible</string>
     <string name="openai_compatible_speech">OpenAI-compatible speech</string>
@@ -120,7 +122,7 @@
     <string name="sent_to_app">Sent to %1$s</string>
     <string name="key_set_here">Set</string>
     <string name="set_on_the_worker">Set on the Worker</string>
-    <string name="set_the_endpoint_and_token">Set the endpoint and token first</string>
+    <string name="set_the_endpoint_and_token">Enter your gateway address and token first</string>
     <string name="show_it_again">Show it again</string>
     <string name="show_over_other_apps">Show over other apps</string>
     <string name="size">Size</string>
@@ -168,5 +170,4 @@
     <string name="your_last_dictation_shows_here">Your last dictation shows here with the app it went to.</string>
     <string name="your_own_cloudflare_worker_the">Your own Cloudflare Worker. The token is encrypted with a key kept in this phone\'s keystore.</string>
     <string name="your_phone_s_language">Your phone\'s language</string>
-    <string name="request_failed">request failed</string>
 </resources>

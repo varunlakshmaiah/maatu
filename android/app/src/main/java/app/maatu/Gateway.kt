@@ -13,6 +13,15 @@ class OfflineException(context: Context) : IOException(context.getString(R.strin
 
 /** Client for the Maatu Worker. Call off the main thread. */
 object Gateway {
+    /** A gateway error in words the user can act on. */
+    private fun failure(context: Context, status: Int, detail: String?) = IOException(
+        when (status) {
+            401 -> context.getString(R.string.token_does_not_match)
+            429 -> context.getString(R.string.too_many_requests)
+            else -> if (detail.isNullOrEmpty()) context.getString(R.string.gateway_error, status) else context.getString(R.string.gateway_error_detail, status, detail)
+        },
+    )
+
     /** GET a JSON route, such as "history?limit=50". Returns the response body. */
     fun get(context: Context, path: String): String {
         val endpoint = Prefs.endpoint(context)
@@ -23,7 +32,7 @@ object Gateway {
             connection.connectTimeout = 10_000
             connection.readTimeout = 20_000
             connection.setRequestProperty("Authorization", "Bearer $token")
-            if (connection.responseCode >= 300) throw IOException(context.getString(R.string.gateway_error, connection.responseCode))
+            if (connection.responseCode >= 300) throw failure(context, connection.responseCode, null)
             return connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: java.net.UnknownHostException) {
             throw OfflineException(context)
@@ -51,7 +60,7 @@ object Gateway {
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
             val status = connection.responseCode
             val text = (if (status < 300) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            if (status >= 300) throw IOException(runCatching { JSONObject(text).optString("error") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.gateway_error, status))
+            if (status >= 300) throw failure(context, status, runCatching { JSONObject(text).optString("error") }.getOrNull())
             return text
         } catch (e: java.net.UnknownHostException) {
             throw OfflineException(context)
@@ -93,7 +102,7 @@ object Gateway {
             val status = connection.responseCode
             val stream = if (status < 300) connection.inputStream else connection.errorStream
             val json = runCatching { JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "") }.getOrNull()
-            if (status >= 300) throw IOException(context.getString(R.string.gateway_error_detail, status, json?.optString("error") ?: context.getString(R.string.request_failed)))
+            if (status >= 300) throw failure(context, status, json?.optString("error"))
             return json?.optString("text") ?: throw IOException(context.getString(R.string.gateway_sent_an_unreadable_reply))
         } catch (e: java.net.UnknownHostException) {
             throw OfflineException(context)
