@@ -45,7 +45,7 @@ Private by construction and owned end to end: audio is never stored anywhere, th
 
 ## Evidence on Hand
 
-- No screenshots, testimonials, users or metrics beyond the developer's own use. Measured latencies are in docs/notes.md.
+- No screenshots, testimonials, users or metrics beyond the developer's own use. Measured latencies are in docs/history/notes.md.
 - Nothing may claim speed, accuracy or user numbers the notes do not support.
 
 ## Product Principles

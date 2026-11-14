@@ -9,11 +9,13 @@ Thank you for helping. Maatu is a spare-time project, so replies may be slow, bu
    - Gateway: `cd worker && npm test && npm run typecheck`. `npm run dev` runs it locally; copy `.dev.vars.example` to `.dev.vars` first.
    - Mac: `mac/build.sh --run` (Swift command line tools, macOS 14+). `Maatu --self-test` runs the logic checks.
    - Android: open `android/` in Android Studio, or `./gradlew assembleDebug lintDebug` (Java 21; Android Studio's is at `/Applications/Android Studio.app/Contents/jbr/Contents/Home`).
-3. Read `docs/plan.md` for the architecture, the API and the privacy rules, and `DESIGN.md` before changing how the apps look.
+3. Read the README's "How it works" for the architecture and `DESIGN.md` before changing how the apps look. The gateway's routes are in `worker/src/index.ts` and `worker/src/store.ts`, and its tests show each one in use. `docs/history/` explains why things are the way they are.
 
 ## Rules that do not bend
 
-- **Audio is never stored**, and **transcript text never goes to logs**.
+- **Audio is never stored**: it stays in memory on the device and in the Worker, never on disk, in D1 or in logs.
+- **Transcript text never goes to logs.** Logs carry timings and provider names only.
+- **History is text only, optional and deletable.** The token lives in the Keychain on the Mac and the Keystore on Android.
 - **Never commit secrets, tokens or voice recordings.** `.env`, `worker/.dev.vars`, `worker/wrangler.jsonc` and `samples/` are git-ignored for that reason.
 - **No new dependencies** without a good reason. The Android app depends only on Material Components; the Mac app only on WhisperKit.
 

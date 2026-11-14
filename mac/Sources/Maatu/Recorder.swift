@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreAudio
 
-/// Records a microphone into memory as 16 kHz mono floats. Nothing touches disk (plan §12).
+/// Records a microphone into memory as 16 kHz mono floats. Nothing touches disk (see CONTRIBUTING.md).
 final class Recorder {
     static let sampleRate = 16_000.0
     private static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
