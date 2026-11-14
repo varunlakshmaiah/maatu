@@ -327,6 +327,13 @@ describe("modes, styles, context and settings", () => {
     expect(await res.json()).toMatchObject({ text: "Milk and eggs\nBread\n\ncall the bank" });
   });
 
+  it("leaves layout words alone when they are part of a sentence", async () => {
+    const said = "Add a new line of code after the next line, then start the new paragraph";
+    const { call } = makeEnv(said);
+    const res = await call(post("/dictate", { audio: audio(), cleanup: "off" }));
+    expect(await res.json()).toMatchObject({ text: said });
+  });
+
   it("validates and applies settings, including the provider order", async () => {
     const { env, call, run } = makeEnv(RAW);
     expect((await call(api("PUT", "/settings", { providers_en: "cloudflare,nope" }))).status).toBe(400);

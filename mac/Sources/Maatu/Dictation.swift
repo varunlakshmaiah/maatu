@@ -265,7 +265,8 @@ final class Dictation: ObservableObject {
         await Inserter.insert(result.text)
         if let element = Context.focusedElement(), fields["mode"] == "dictate" { pasted = (element, result.text) }
         if sendAfter || Settings.bool("autoSend") { Inserter.pressReturn() }
-        let destination = appName
+        // The app in front now, which is where the text went: the user may have switched while it was being written.
+        let destination = NSWorkspace.shared.frontmostApplication?.localizedName ?? appName
         lastDelivery = Delivery(text: result.text, raw: result.raw, app: destination, date: Date(), language: result.language)
         // The postmark: where the text went, for just long enough to read.
         phase = .delivered(destination)

@@ -83,7 +83,7 @@
     <string name="listening_tap_to_send_long">Listening. Tap to send, long press to cancel.</string>
     <string name="loading">Loading…</string>
     <string name="loading_your_gateway_s_settings">Loading your gateway\'s settings…</string>
-    <string name="long_press_the_bubble_to">Long-press the bubble to switch between these without opening Maatu.</string>
+    <string name="long_press_the_bubble_to">The bubble dictates in the language chosen here. Hold it to talk and release to send.</string>
     <string name="title_maatu">"ಮಾತು  Maatu"</string>
     <string name="maatu_dictation_is_ready">Maatu dictation is ready</string>
     <string name="maatu_listens_only_while_the">Maatu listens only while the bubble is red.</string>

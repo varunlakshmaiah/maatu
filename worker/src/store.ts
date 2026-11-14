@@ -186,7 +186,8 @@ export function applyTerms(text: string, terms: Term[]): string {
 
 // Spoken layout commands work at every cleanup level, including off.
 export function applyLayout(text: string): string {
-  const command = (words: string) => new RegExp(`[,.;]?\\s*\\b(?:${words})\\b[,.;]?\\s*`, "gi");
+  // "Add a new line of code" is a sentence, not a command: a determiner in front means the words are being talked about.
+  const command = (words: string) => new RegExp(`[,.;]?\\s*(?<!\\b(?:a|an|the|this|that|each|every|another|one|per|same)\\s)\\b(?:${words})\\b[,.;]?\\s*`, "gi");
   return text
     .replace(command("start a new paragraph|new paragraph"), "\n\n")
     .replace(command("new line|next line|line break"), "\n")

@@ -64,10 +64,14 @@ final class HotKeyMonitor {
         }) { monitors.append(monitor) }
     }
 
-    private func handleKey(_ event: NSEvent) {
+    func handleKey(_ event: NSEvent) {
         // The Cmd+C and Cmd+V that Maatu itself presses arrive here too.
         guard event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) else { return }
-        if event.keyCode == 53 { onEscape() } else if held != nil { onChord() }
+        pressed(event.keyCode)
+    }
+
+    func pressed(_ code: UInt16) {
+        if code == 53 { onEscape() } else if held != nil { onChord() }
     }
 
     private func handleMouse(_ event: NSEvent) {
@@ -77,7 +81,7 @@ final class HotKeyMonitor {
         if event.type == .otherMouseDown { onDown(dictate, false) } else { onUp(event.modifierFlags.contains(.control)) }
     }
 
-    private func handle(_ event: NSEvent) {
+    func handle(_ event: NSEvent) {
         if let key = held {
             if Int(event.keyCode) == key.rawValue, !key.isDown(in: event) {
                 held = nil

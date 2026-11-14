@@ -55,6 +55,41 @@ enum Diagnostics {
         check("learning ignores unchanged text", Dictation.correction(of: pasted, in: "Hi. \(pasted) today") == nil)
         check("learning ignores a rewrite", Dictation.correction(of: pasted, in: "something else entirely was written in this field instead") == nil)
         check("learning ignores a cleared field", Dictation.correction(of: pasted, in: "") == nil)
+        MainActor.assumeIsolated {
+            // The argument domain outranks saved preferences and is never written, so the user's own keys stay as they are.
+            UserDefaults.standard.setVolatileDomain(["dictateKey": HotKey.rightOption.rawValue, "commandKey": HotKey.rightCommand.rawValue, "cycleKey": HotKey.none.rawValue], forName: UserDefaults.argumentDomain)
+            let keys = HotKeyMonitor()
+            var seen: [String] = []
+            keys.onDown = { key, shift in seen.append("down \(key.label)\(shift ? " +shift" : "")") }
+            keys.onUp = { control in seen.append(control ? "up +control" : "up") }
+            keys.onChord = { seen.append("chord") }
+            keys.onEscape = { seen.append("escape") }
+            func event(_ type: NSEvent.EventType, _ code: Int, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+                NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                 characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(code))!
+            }
+            func after(_ steps: () -> Void) -> [String] { seen = []; steps(); return seen }
+
+            check("keys: hold and release Right Option", after {
+                keys.handle(event(.flagsChanged, 61, .option)); keys.handle(event(.flagsChanged, 61))
+            } == ["down Right Option", "up"])
+            check("keys: Shift held picks the second language", after {
+                keys.handle(event(.flagsChanged, 56, .shift)); keys.handle(event(.flagsChanged, 61, [.shift, .option])); keys.handle(event(.flagsChanged, 61, .shift))
+            } == ["down Right Option +shift", "up"])
+            check("keys: Control at release asks to send", after {
+                keys.handle(event(.flagsChanged, 61, .option)); keys.handle(event(.flagsChanged, 59, [.option, .control])); keys.handle(event(.flagsChanged, 61, .control))
+            } == ["down Right Option", "up +control"])
+            check("keys: Left Option does nothing", after { keys.handle(event(.flagsChanged, 58, .option)); keys.handle(event(.flagsChanged, 58)) }.isEmpty)
+            check("keys: Right Command + C is a shortcut", after {
+                keys.handle(event(.flagsChanged, 54, .command)); keys.pressed(8); keys.handle(event(.flagsChanged, 54))
+            } == ["down Right Command", "chord", "up"])
+            check("keys: typing with no key held is not a shortcut", after { keys.pressed(8) }.isEmpty)
+            check("keys: Esc cancels", after { keys.pressed(53) } == ["escape"])
+            // An event made in this process stands in for the Cmd+C and Cmd+V that Maatu presses itself.
+            check("keys: Maatu's own key presses are ignored", after {
+                keys.handle(event(.flagsChanged, 54, .command)); keys.handleKey(event(.keyDown, 8, .command)); keys.handle(event(.flagsChanged, 54))
+            } == ["down Right Command", "up"])
+        }
         return passed
     }
 }
