@@ -87,12 +87,14 @@ enum MaatuError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: "Set the endpoint URL and token in Settings"
+        case .notConfigured: "Add your gateway address and token in Settings › Gateway"
         case .offline: "Offline: the gateway is unreachable"
         case .noMicrophone: "Microphone access is off. Allow Maatu in System Settings › Privacy › Microphone"
         case .noAccessibility: "Accessibility access is off. Allow Maatu in System Settings › Privacy › Accessibility"
         case .nothingSelected: "Command Mode needs selected text"
         case .nothingToRetry: "Nothing to retry"
+        case .gateway(401, _): "The token does not match your gateway. Paste it again in Settings › Gateway"
+        case .gateway(429, _): "Too many requests. Wait a minute and try again"
         case .gateway(let status, let message): "Gateway error \(status): \(message)"
         case .local(let message): message
         }
