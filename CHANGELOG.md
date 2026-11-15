@@ -2,12 +2,14 @@
 
 What changed in each release, newest first. Downloads are on the [releases page](https://github.com/varunlakshmaiah/maatu/releases).
 
-## Unreleased
+## 0.8.1 (15 November 2026)
+
+The first Android release signed with Maatu's own key. The gateway is unchanged: no need to redeploy it.
 
 - Setup works on a brand-new Cloudflare account (it lets Cloudflare ask for your workers.dev address), runs on Windows, checks for Node.js 22, and ends with a plain message instead of a stack trace when something fails.
 - A wrong token now says "The token does not match your gateway" in both apps, and both apps call it the gateway address throughout.
 - README: a step-by-step quick start for people new to the terminal, current macOS steps for opening an app that is not notarised, Android install steps, and how to update.
-- Android releases are signed with a fixed key from now on, so later updates install over this one. Moving to the first signed release needs one last uninstall of a debug-signed Maatu.
+- Android releases are signed with a fixed key from now on, so later updates install over this one. **Upgrading:** uninstall the old Maatu once before installing this one (earlier releases were signed with a different key). Your settings and history live on the gateway, so only the address and token need entering again.
 - `android/release-key.sh` works on a Mac without Java installed (it uses Android Studio's).
 - README: screenshots of Maatu in use (history in six languages, the dictation pill, the Android bubble over Messages), badges, and a social preview image.
 - Docs: a public [roadmap](docs/roadmap.md); the original plan and build log moved to [docs/history](docs/history/). The contributing guide now states every privacy rule itself.
