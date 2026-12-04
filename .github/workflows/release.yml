@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" Maatu-* --repo "$GITHUB_REPOSITORY" --generate-notes --notes "$(cat <<'NOTES'
-          **Mac:** unzip, move Maatu.app to Applications, then right-click it › Open the first time (the build is not notarised). Allow Microphone and Accessibility when asked.
+          **Mac:** unzip, move **Maatu** to Applications, open it, click **Done**, then go to **System Settings › Privacy & Security** and click **Open Anyway** (the build is not notarised). Allow Microphone and Accessibility when asked.
 
           **Android:** download the APK on the phone and open it; allow installing from your browser when asked.
 
