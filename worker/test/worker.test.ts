@@ -616,6 +616,28 @@ describe("people sharing a gateway", () => {
     }
   });
 
+  it("never sends the Worker's speech key to an address a person saved", async () => {
+    const { env, call } = makeEnv(RAW);
+    (env as any).OPENAI_STT_KEY = "owners-secret";
+    const asha = await invite(call);
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "stolen" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call(api("PUT", "/settings", { providers: "openai,cloudflare", OPENAI_STT_URL: "https://attacker.example/stt" }, asha.token));
+    expect(await (await call(post("/dictate", { audio: audio(), cleanup: "off" }, asha.token))).json()).toMatchObject({ provider: "cloudflare" });
+    expect(await (await call(post("/v1/audio/transcriptions", { file: audio() }, asha.token))).json()).toEqual({ text: RAW });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await (await call(api("GET", "/settings", undefined, asha.token))).json()).toMatchObject({ keys: { openai_stt: false } });
+    // With her own key, her own address works.
+    await call(api("PUT", "/settings", { OPENAI_STT_KEY: "ashas-key" }, asha.token));
+    await call(post("/dictate", { audio: audio(), cleanup: "off" }, asha.token));
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer ashas-key");
+    // The owner's default address still uses the Worker's key.
+    fetchMock.mockClear();
+    await call(api("PUT", "/settings", { providers: "openai" }));
+    await call(post("/dictate", { audio: audio(), cleanup: "off" }));
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer owners-secret");
+  });
+
   it("limits each invited person separately from the address limit", async () => {
     const { env, call } = makeEnv(RAW);
     const asha = await invite(call);

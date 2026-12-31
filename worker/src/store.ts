@@ -71,7 +71,9 @@ async function unseal(env: Env, stored: string): Promise<string> {
 
 /// The Worker's env with the keys and provider values saved from the app laid over it.
 export function withKeys(env: Env, settings: Settings): Env {
-  const saved = Object.fromEntries([...SECRET_NAMES, ...ENV_SETTINGS].filter((name) => settings[name]).map((name) => [name, settings[name]]));
+  const saved: Record<string, string | undefined> = Object.fromEntries([...SECRET_NAMES, ...ENV_SETTINGS].filter((name) => settings[name]).map((name) => [name, settings[name]]));
+  // A speech address someone saved gets only the key they saved with it: the Worker's own key never goes to an address a person chose.
+  if (settings.OPENAI_STT_URL) saved.OPENAI_STT_KEY = settings.OPENAI_STT_KEY || undefined;
   return { ...env, ...saved };
 }
 
