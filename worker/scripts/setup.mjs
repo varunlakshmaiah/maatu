@@ -77,7 +77,7 @@ const secrets = JSON.parse(wrangler(["secret", "list", "--format", "json"], { ca
 if (secrets.some((secret) => secret.name === "AUTH_TOKEN") && !process.argv.includes("--new-token")) {
   say("Keeping the token you already have (run with --new-token to replace it; keys saved from the apps must then be saved again)");
 } else {
-  say("Setting a new token");
+  say("Setting a new token. People you added need new tokens too: `scripts/maatu people token <id>` (their data is kept)");
   token = randomBytes(32).toString("hex");
   wrangler(["secret", "put", "AUTH_TOKEN"], { input: token });
 }

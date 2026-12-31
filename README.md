@@ -107,6 +107,7 @@ Family or a small team can use one gateway, each with their own private dictiona
 ```sh
 scripts/maatu people add "Asha"   # prints Asha's own token, shown once
 scripts/maatu people              # who uses the gateway, and how much
+scripts/maatu people token 2      # gives a person a new token; the old one stops working
 scripts/maatu people rm 2         # removes a person and everything they kept
 ```
 
@@ -146,7 +147,7 @@ The gateway runs on Cloudflare's free plan, which covers personal use. Workers A
 - **Setup stops with "register a workers.dev subdomain".** Run `npm run setup` again and answer yes when asked, or pick the address once at [dash.cloudflare.com](https://dash.cloudflare.com) › Workers & Pages.
 - **Setup stops with an email or verification error.** Confirm your Cloudflare email address, then run `npm run setup` again. It picks up where it stopped.
 - **Android: the bubble stops after a restart.** Open Maatu once so it can use the microphone in the background, and allow it to run in the background when asked.
-- **"The token does not match your gateway".** Paste the token again, exactly as setup printed it. Lost it? Run `npm run setup -- --new-token` to make a new one, then paste it into both apps (API keys saved from the apps need saving again).
+- **"The token does not match your gateway".** Paste the token again, exactly as setup printed it. Lost it? Run `npm run setup -- --new-token` to make a new one, then paste it into both apps (API keys saved from the apps need saving again, and people you added need new tokens from `scripts/maatu people token <id>`).
 - **Slow.** Add a Groq key and put Groq first in the speech list.
 
 ## Status

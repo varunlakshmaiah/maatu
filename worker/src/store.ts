@@ -492,8 +492,9 @@ const STARTER_MODES = [
 ];
 const OWNED_TABLES = ["terms", "history", "snippets", "modes", "notes", "meetings", "settings", "app_styles"];
 
-// GET /users, POST /users { name } → the new token, shown once, DELETE /users/:id (with all their data). Admin token only.
-async function users(request: Request, env: Env, owner: number, id?: string): Promise<Response> {
+// GET /users, POST /users { name } → the new token, shown once, POST /users/:id/token → a replacement token (the old one stops working),
+// DELETE /users/:id (with all their data). Admin token only.
+async function users(request: Request, env: Env, owner: number, id?: string, action?: string): Promise<Response> {
   if (owner !== 0) return fail(403, "only the gateway's own token can manage people");
   const { method } = request;
   if (method === "GET" && !id) {
@@ -505,13 +506,18 @@ async function users(request: Request, env: Env, owner: number, id?: string): Pr
     const name = (await body(request))?.name;
     if (typeof name !== "string" || !name.trim() || name.trim().length > 100) return fail(400, '"name" must be 1 to 100 characters');
     const token = newToken();
-    const res = await env.DB.prepare("INSERT INTO users (name, token_hash) VALUES (?, ?)").bind(name.trim(), tokenHash(token)).run();
+    const res = await env.DB.prepare("INSERT INTO users (name, token_hash) VALUES (?, ?)").bind(name.trim(), tokenHash(env, token)).run();
     const userId = res.meta.last_row_id;
     await env.DB.batch(STARTER_MODES.map(([mode, instructions, translate]) =>
       env.DB.prepare("INSERT INTO modes (owner, name, instructions, translate) VALUES (?, ?, ?, ?)").bind(userId, mode, instructions, translate)));
     return json({ id: userId, name: name.trim(), token }, 201);
   }
-  if (method === "DELETE" && id) {
+  if (method === "POST" && id && action === "token") {
+    const token = newToken();
+    const res = await env.DB.prepare("UPDATE users SET token_hash = ? WHERE id = ?").bind(tokenHash(env, token), Number(id)).run();
+    return res.meta.changes ? json({ id: Number(id), token }) : fail(404, "not found");
+  }
+  if (method === "DELETE" && id && !action) {
     const userId = Number(id);
     if (!Number.isInteger(userId) || userId <= 0) return fail(404, "not found");
     const [gone] = await env.DB.batch([
@@ -526,12 +532,12 @@ async function users(request: Request, env: Env, owner: number, id?: string): Pr
 // Returns null when the path is not a data route.
 export function dataRoute(request: Request, env: Env, owner: number, resource: string, id?: string, action?: string): Promise<Response> | null {
   if (resource === "history") return history(request, env, owner, id, action);
+  if (resource === "users") return users(request, env, owner, id, action);
   if (action !== undefined) return null;
   if (resource === "dictionary" && request.method === "POST" && id === "import") return importTerms(request, env, owner);
   if (resource === "dictionary" && request.method === "POST" && id === "learn") return learnTerms(request, env, owner);
   if (resource in TABLES) return crud(request, env, owner, resource, id);
   if (resource === "app-styles") return appStyles(request, env, owner, id);
-  if (resource === "users") return users(request, env, owner, id);
   if (id !== undefined) return null;
   if (resource === "settings") return settingsRoute(request, env, owner);
   if (resource === "summarize") return summarizeRoute(request, env, owner);

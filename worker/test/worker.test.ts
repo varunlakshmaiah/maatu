@@ -616,6 +616,20 @@ describe("people sharing a gateway", () => {
     }
   });
 
+  it("signs everyone out when the gateway token changes, and can give a person a new token", async () => {
+    const { env, call } = makeEnv(RAW);
+    const asha = await invite(call);
+    await call(api("POST", "/dictionary", { spoken: "", written: "Dokploy" }, asha.token));
+    (env as any).AUTH_TOKEN = "rotated";
+    expect((await call(api("GET", "/dictionary", undefined, asha.token))).status).toBe(401);
+    expect((await call(api("POST", `/users/${asha.id}/token`, undefined, asha.token))).status).toBe(401);
+    const fresh = await (await call(api("POST", `/users/${asha.id}/token`, undefined, "rotated"))).json();
+    expect(fresh.token).not.toBe(asha.token);
+    // Her data is still hers.
+    expect(await (await call(api("GET", "/dictionary", undefined, fresh.token))).json()).toMatchObject([{ written: "Dokploy" }]);
+    expect((await call(api("POST", "/users/99/token", undefined, "rotated"))).status).toBe(404);
+  });
+
   it("never sends the Worker's speech key to an address a person saved", async () => {
     const { env, call } = makeEnv(RAW);
     (env as any).OPENAI_STT_KEY = "owners-secret";

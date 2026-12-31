@@ -34,6 +34,7 @@ Usage: maatu <command>
   export [file]               back up everything you kept as JSON (default maatu-export.json)
   people                      list the people sharing this gateway (gateway token only)
   people add <name>           add a person; prints their own token, shown once
+  people token <id>           give a person a new token (the old one stops working)
   people rm <id>              remove a person and everything they kept
   record | stop               start or stop dictation in the Mac app
 USAGE
@@ -77,6 +78,7 @@ case "${1:-}" in
     case "${2:-list}" in
       list) api GET users | rows '.[] | "\(.id)\t\(.name)\t\(.dictations) dictations\tlast: \(.last_dictation // "never")"' ;;
       add) api POST users "$(jq -n --arg n "${3:?name}" '{name: $n}')" | rows '"Added \(.name) (id \(.id)). Their token, shown only now:\n\(.token)"' ;;
+      token) api POST "users/${3:?id}/token" | rows '"New token for person \(.id), shown only now:\n\(.token)"' ;;
       rm) api DELETE "users/${3:?id}" | jq -c . ;;
       *) usage; exit 1 ;;
     esac ;;

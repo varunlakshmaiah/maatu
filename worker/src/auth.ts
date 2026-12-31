@@ -1,8 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // Hashing first gives timingSafeEqual the equal-length inputs it requires.
 const digest = (value: string) => createHash("sha256").update(value).digest();
-export const tokenHash = (token: string) => digest(token).toString("hex");
+// Keyed by the gateway's own token: a new AUTH_TOKEN signs every person out, including any token planted with a leaked one.
+export const tokenHash = (env: Env, token: string) => createHmac("sha256", `maatu-people:${env.AUTH_TOKEN}`).update(token).digest("hex");
 export const newToken = () => randomBytes(32).toString("base64url");
 
 /** Owner 0 for AUTH_TOKEN (the gateway's admin), a person's id for their own token, else null. */
@@ -14,8 +15,8 @@ export async function authorize(request: Request, env: Env): Promise<number | nu
   if (timingSafeEqual(digest(token), digest(env.AUTH_TOKEN))) return 0;
   if (!token) return null;
   try {
-    // An indexed lookup by hash: the token itself is never stored or compared in the clear.
-    const row = await env.DB.prepare("SELECT id FROM users WHERE token_hash = ?").bind(tokenHash(token)).first<{ id: number }>();
+    // An indexed lookup by keyed hash: the token itself is never stored or compared in the clear.
+    const row = await env.DB.prepare("SELECT id FROM users WHERE token_hash = ?").bind(tokenHash(env, token)).first<{ id: number }>();
     return row?.id ?? null;
   } catch {
     // A D1 outage must not lock the admin out; it only stops invited tokens.

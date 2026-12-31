@@ -4,7 +4,7 @@ What changed in each release, newest first. Downloads are on the [releases page]
 
 ## 0.9.0 (31 December 2026)
 
-**Share one gateway with family or a team.** Each person gets their own token and their own private dictionary, history, modes, settings, notes and meetings. Add people with `scripts/maatu people add <name>`; see "Sharing your gateway" in the README.
+**Share one gateway with family or a team.** Each person gets their own token and their own private dictionary, history, modes, settings, notes and meetings. Add people with `scripts/maatu people add <name>`; see "Sharing your gateway" in the README. A new gateway token (`npm run setup -- --new-token`) signs every person out; `scripts/maatu people token <id>` gives someone a new token without losing their data.
 
 - Gateway: history is indexed, so listing, search, retention and stats stay fast as history grows. History pages with `?before=<id>`, and the Mac shows "Show older dictations" past the first 200.
 - Gateway: `GET /export` (or `scripts/maatu export`) saves everything you kept as one JSON file, without saved keys.
