@@ -39,6 +39,8 @@ object Gateway {
         } catch (e: java.net.ConnectException) {
             // Aeroplane mode with the address still cached: no route, rather than no name.
             throw OfflineException(context)
+        } catch (e: java.net.SocketTimeoutException) {
+            throw IOException(context.getString(R.string.the_gateway_timed_out))
         } finally {
             connection.disconnect()
         }
@@ -67,6 +69,8 @@ object Gateway {
         } catch (e: java.net.ConnectException) {
             // Aeroplane mode with the address still cached: no route, rather than no name.
             throw OfflineException(context)
+        } catch (e: java.net.SocketTimeoutException) {
+            throw IOException(context.getString(R.string.the_gateway_timed_out))
         } finally {
             connection.disconnect()
         }

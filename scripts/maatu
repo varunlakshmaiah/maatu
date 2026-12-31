@@ -4,8 +4,13 @@
 set -euo pipefail
 
 env_file="$(dirname "$0")/../.env"
-# shellcheck disable=SC1090
-[ -f "$env_file" ] && source "$env_file"
+if [ -f "$env_file" ]; then
+  # Values already in the environment win over .env, so pointing at a test gateway never reaches the real one.
+  url="${MAATU_URL-}" token="${MAATU_TOKEN-}"
+  # shellcheck disable=SC1090
+  source "$env_file"
+  MAATU_URL="${url:-${MAATU_URL-}}" MAATU_TOKEN="${token:-${MAATU_TOKEN-}}"
+fi
 : "${MAATU_URL:?set MAATU_URL in .env or the environment}"
 : "${MAATU_TOKEN:?set MAATU_TOKEN in .env or the environment}"
 
@@ -26,12 +31,20 @@ Usage: maatu <command>
   modes                       list modes
   meetings                    list meetings
   meeting <id>                read a meeting (summary and transcript)
+  export [file]               back up everything you kept as JSON (default maatu-export.json)
+  people                      list the people sharing this gateway (gateway token only)
+  people add <name>           add a person; prints their own token, shown once
+  people rm <id>              remove a person and everything they kept
   record | stop               start or stop dictation in the Mac app
 USAGE
 }
 
 api() { # method path [json]
-  curl -sS --fail-with-body -X "$1" -H "Authorization: Bearer $MAATU_TOKEN" ${3:+-H "Content-Type: application/json" -d "$3"} "$MAATU_URL/$2"
+  local out
+  # On an error, say the gateway's reason instead of letting jq choke on it.
+  out=$(curl -sS --fail-with-body -X "$1" -H "Authorization: Bearer $MAATU_TOKEN" ${3:+-H "Content-Type: application/json" -d "$3"} "$MAATU_URL/$2") \
+    || { echo "maatu: $(jq -r '.error? // empty' <<<"$out" 2>/dev/null || true)" >&2; exit 1; }
+  printf '%s\n' "$out"
 }
 rows() { jq -r "$1"; }
 
@@ -59,6 +72,14 @@ case "${1:-}" in
   modes) api GET modes | rows '.[] | "\(.id)\t\(.name)\t\(.apps)"' ;;
   meetings) api GET meetings | rows '.[] | "\(.id)\t\(.created_at)\t\(.title)"' ;;
   meeting) api GET "meetings/${2:?id}" | rows '"# \(.title)\n\n\(.summary)\n\n---\n\(.transcript)"' ;;
+  export) api GET export > "${2:-maatu-export.json}" && echo "Saved ${2:-maatu-export.json}" ;;
+  people)
+    case "${2:-list}" in
+      list) api GET users | rows '.[] | "\(.id)\t\(.name)\t\(.dictations) dictations\tlast: \(.last_dictation // "never")"' ;;
+      add) api POST users "$(jq -n --arg n "${3:?name}" '{name: $n}')" | rows '"Added \(.name) (id \(.id)). Their token, shown only now:\n\(.token)"' ;;
+      rm) api DELETE "users/${3:?id}" | jq -c . ;;
+      *) usage; exit 1 ;;
+    esac ;;
   record) open "maatu://record" ;;
   stop) open "maatu://stop" ;;
   *) usage; [ -z "${1:-}" ] || exit 1 ;;

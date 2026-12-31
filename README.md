@@ -100,6 +100,22 @@ npm run setup
 
 Setup keeps your token, settings and history. Then download the new apps from the [latest release](https://github.com/varunlakshmaiah/maatu/releases/latest) and install them over the old ones. The [changelog](CHANGELOG.md) says when an update needs anything more.
 
+### Sharing your gateway
+
+Family or a small team can use one gateway, each with their own private dictionary, history, modes and settings. From the `maatu` folder, with your gateway's address and token in a `.env` file (`MAATU_URL=…` and `MAATU_TOKEN=…`):
+
+```sh
+scripts/maatu people add "Asha"   # prints Asha's own token, shown once
+scripts/maatu people              # who uses the gateway, and how much
+scripts/maatu people rm 2         # removes a person and everything they kept
+```
+
+Each person pastes the gateway address and their own token into the apps. They share the gateway's speech and cleanup allowance, and each can still save their own provider keys. Everyone's data is kept apart from everyone else's, but you run the gateway, so you could read it: only invite people who trust you with that.
+
+### Backing up
+
+`scripts/maatu export` saves everything you have kept (dictionary, snippets, modes, settings, notes, meetings and history) to `maatu-export.json`. Saved provider keys are left out.
+
 ### Adding providers
 
 Open **Settings › Gateway** on the Mac, or **Settings › Providers and API keys** on Android. Paste a key, switch the provider on, and move it up the list with the arrows. Groq answers fastest; ElevenLabs is a second model to fall back on.

@@ -8,7 +8,11 @@ private final class HistoryState: ObservableObject {
     @Published var stats: [String: Any] = [:]
     @Published var loaded = false
     @Published var error: String?
+    // The last page was full, so older dictations may exist.
+    @Published var more = false
 }
+
+private let pageSize = 200
 
 struct HistoryScreen: View {
     @StateObject private var state = HistoryState()
@@ -51,6 +55,13 @@ struct HistoryScreen: View {
                                 .listRowSeparatorTint(Ink.rule)
                         }
                     }
+                    if state.more {
+                        Button("Show older dictations") { loadOlder() }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 }
                 .scrollContentBackground(.hidden)
             }
@@ -66,7 +77,10 @@ struct HistoryScreen: View {
             }
             ToolbarItem {
                 Menu {
-                    Button("Delete all history", role: .destructive) { load { try await $0.json("DELETE", "history") } }
+                    Button("Delete all history", role: .destructive) {
+                        guard confirmDelete("Delete all history?", "Every dictation kept on your gateway is deleted, from all your devices. This cannot be undone.", button: "Delete all") else { return }
+                        load { try await $0.json("DELETE", "history") }
+                    }
                 } label: { Label("More", systemImage: "ellipsis.circle") }
             }
         }
@@ -92,10 +106,26 @@ struct HistoryScreen: View {
         attempt($state.error) { gateway in
             defer { state.loaded = true }
             try await change(gateway)
-            let query = state.query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-            state.items = try await gateway.json("GET", "history?limit=200&q=\(query)")
+            state.items = try await gateway.json("GET", historyPath())
+            state.more = state.items.count == pageSize
             state.stats = try await gateway.object("GET", "stats")
         }
+    }
+
+    /// The next page, older than the oldest row shown. Gateways before 0.9 ignore `before` and resend the first page.
+    private func loadOlder() {
+        guard let oldest = state.items.last?["id"] as? Int else { return }
+        attempt($state.error) { gateway in
+            let page = try await gateway.json("GET", historyPath(before: oldest))
+            let older = page.filter { ($0["id"] as? Int ?? .max) < oldest }
+            state.items += older
+            state.more = page.count == pageSize && !older.isEmpty
+        }
+    }
+
+    private func historyPath(before: Int? = nil) -> String {
+        let query = state.query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return "history?limit=\(pageSize)&q=\(query)" + (before.map { "&before=\($0)" } ?? "")
     }
 }
 

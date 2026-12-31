@@ -7,7 +7,8 @@ Report security problems privately through GitHub: **Security › Report a vulne
 ## How Maatu is built to be safe
 
 - **One gateway per person.** Each user deploys their own Cloudflare Worker. There is no shared server, no account system and no telemetry.
-- **One token.** Every request needs the gateway's token (`AUTH_TOKEN`), compared in constant time. Requests are rate-limited per address before the token is checked. Anyone with the token has full access to that gateway, so keep it private.
+- **Tokens.** Every request needs a token. The gateway's own token (`AUTH_TOKEN`) is compared in constant time and has full access, including adding and removing people. Each person added with `scripts/maatu people add` gets their own token; the gateway stores only its SHA-256 hash and shows the token once. Requests are rate-limited per address before any token is checked, and per person after. Keep every token private.
+- **People sharing a gateway** see only their own dictionary, history, modes, settings, notes and meetings, and their saved provider keys are theirs alone. Their data is private from each other, **not from whoever runs the gateway**: that person controls the Cloudflare account and its database. Only join a gateway run by someone you trust with what you dictate.
 - **Audio is never stored.** Recordings live in memory on the device and in the Worker for the length of one request. History, if turned on, is text only, in your own D1 database, and can be set to delete itself.
 - **Transcripts never go to logs.** Logs carry timings and provider names only.
 - **Where speech goes.** By default to Workers AI in your own Cloudflare account. If you add keys for Groq, ElevenLabs, OpenAI or another provider, audio or text goes to that provider under its own terms. Private mode keeps speech on the Mac or phone.

@@ -2,12 +2,12 @@
 
 Where Maatu stands and what comes next. Bug reports and pull requests are welcome for anything here; see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Status (v0.8.0)
+## Status (v0.9.0)
 
 Maatu is young. It is built, released and used daily by its author, but has not yet been tried by many people.
 
 **Tested on every pull request**
-- Gateway: 41 tests covering dictation, provider fallback, cleanup, modes, dictionary, snippets, history, settings, saved keys, long audio and the rate limit.
+- Gateway: 47 tests covering dictation, provider fallback, cleanup, modes, dictionary, snippets, history and its paging, settings, saved keys, long audio, the rate limits, export, and people sharing one gateway without seeing each other's data.
 - Mac app: builds with the Swift command line tools, and `Maatu --self-test` checks the audio encoding, correction learning and key handling.
 - Android app: builds, passes lint, and an emulator test checks that the service starts and the bubble appears over a text field.
 

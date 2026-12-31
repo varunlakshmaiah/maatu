@@ -60,6 +60,7 @@ struct NotesScreen: View {
                     ErrorLine(text: state.error)
                     if let id = state.selected {
                         Button("Delete", role: .destructive) {
+                            guard confirmDelete("Delete this note?", "The note is deleted from your gateway and all your devices. This cannot be undone.") else { return }
                             run { try await $0.json("DELETE", "notes/\(id)"); open(nil) }
                         }
                     }

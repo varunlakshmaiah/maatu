@@ -99,6 +99,18 @@ func attempt(_ error: Binding<String?>, _ work: @escaping (Gateway) async throws
     }
 }
 
+/// Asks before something that cannot be undone. True when the user confirms.
+@MainActor
+func confirmDelete(_ title: LocalizedStringResource, _ message: LocalizedStringResource, button: LocalizedStringResource = "Delete") -> Bool {
+    let alert = NSAlert()
+    alert.messageText = String(localized: title)
+    alert.informativeText = String(localized: message)
+    alert.alertStyle = .warning
+    alert.addButton(withTitle: String(localized: button)).hasDestructiveAction = true
+    alert.addButton(withTitle: String(localized: "Cancel"))
+    return alert.runModal() == .alertFirstButtonReturn
+}
+
 /// Copies text without it counting as something the user copied for context.
 @MainActor
 func copyToClipboard(_ text: String) {
