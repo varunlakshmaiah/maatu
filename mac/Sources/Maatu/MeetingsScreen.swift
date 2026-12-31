@@ -23,7 +23,12 @@ struct MeetingsScreen: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { Button("Delete", role: .destructive) { Task { await meetings.delete(id: id) } } }
+                        .contextMenu {
+                            Button("Delete", role: .destructive) {
+                                guard confirmDelete("Delete this meeting?", "Its transcript and summary are deleted from your gateway. This cannot be undone.") else { return }
+                                Task { await meetings.delete(id: id) }
+                            }
+                        }
                     }
                 }
                 .scrollContentBackground(.hidden)

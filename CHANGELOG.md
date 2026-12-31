@@ -2,6 +2,21 @@
 
 What changed in each release, newest first. Downloads are on the [releases page](https://github.com/varunlakshmaiah/maatu/releases).
 
+## 0.9.0 (31 December 2026)
+
+**Share one gateway with family or a team.** Each person gets their own token and their own private dictionary, history, modes, settings, notes and meetings. Add people with `scripts/maatu people add <name>`; see "Sharing your gateway" in the README. A new gateway token (`npm run setup -- --new-token`) signs every person out; `scripts/maatu people token <id>` gives someone a new token without losing their data.
+
+- Gateway: history is indexed, so listing, search, retention and stats stay fast as history grows. History pages with `?before=<id>`, and the Mac shows "Show older dictations" past the first 200.
+- Gateway: `GET /export` (or `scripts/maatu export`) saves everything you kept as one JSON file, without saved keys.
+- Gateway: when every speech provider fails, apps say why ("speech failed: groq HTTP 429") instead of "request failed". The status is now 503.
+- Gateway: the OpenAI-compatible route uses the provider order and keys you saved in the apps, and cuts long files into pieces like dictation does.
+- Gateway: invited tokens are rate-limited per person as well as per address. The MCP tool that adds a dictionary word no longer adds duplicates, and history search over MCP also looks at the words as spoken.
+- Mac: deleting all history, a meeting, a note or a mode asks first.
+- Android: a slow gateway says "timed out" on every screen, not only while dictating.
+- `scripts/maatu`: values already in the environment win over `.env`, and errors show the gateway's reason.
+
+**Upgrading:** run `npm run setup` in `worker/` as usual; it applies the new database migration. Everything already on your gateway stays yours. The apps need no update, but the Mac's "Show older dictations" needs this gateway.
+
 ## 0.8.1 (15 November 2026)
 
 The first Android release signed with Maatu's own key. The gateway is unchanged: no need to redeploy it.

@@ -24,12 +24,14 @@
 "Another Mac" = "Another Mac";
 "App or site" = "App or site";
 "App tone" = "App tone";
+"Apps and sites that switched it on go back to the standard cleanup." = "Apps and sites that switched it on go back to the standard cleanup.";
 "Apps by bundle ID, sites by domain, separated by commas. Model takes a Workers AI id, or anthropic:, openai:, gemini: or groq: and a model name." = "Apps by bundle ID, sites by domain, separated by commas. Model takes a Workers AI id, or anthropic:, openai:, gemini: or groq: and a model name.";
 "Auto-detect picks the language of each dictation. Choose one language if it guesses wrong. Nothing is translated unless a mode asks for it." = "Auto-detect picks the language of each dictation. Choose one language if it guesses wrong. Nothing is translated unless a mode asks for it.";
 "Automatic" = "Automatic";
 "Automatic picks a mode by the app you are typing in" = "Automatic picks a mode by the app you are typing in";
 "Base · fastest" = "Base · fastest";
 "By kind of app" = "By kind of app";
+"Cancel" = "Cancel";
 "Checking…" = "Checking…";
 "Choose a file…" = "Choose a file…";
 "Choose one to edit, or make a new one: an email, meeting notes, a commit message. Tie it to apps and sites and it switches on by itself." = "Choose one to edit, or make a new one: an email, meeting notes, a commit message. Tie it to apps and sites and it switches on by itself.";
@@ -50,8 +52,13 @@
 "Create mode" = "Create mode";
 "Default" = "Default";
 "Delete" = "Delete";
+"Delete all" = "Delete all";
 "Delete all history" = "Delete all history";
+"Delete all history?" = "Delete all history?";
 "Delete mode" = "Delete mode";
+"Delete the mode “%@”?" = "Delete the mode “%@”?";
+"Delete this meeting?" = "Delete this meeting?";
+"Delete this note?" = "Delete this note?";
 "Delivered to %@ at %@" = "Delivered to %@ at %@";
 "Delivery" = "Delivery";
 "Diagnostics lists permissions, settings and recent errors. It never includes the token or anything you dictated." = "Diagnostics lists permissions, settings and recent errors. It never includes the token or anything you dictated.";
@@ -65,6 +72,7 @@
 "Drop an audio or video file here" = "Drop an audio or video file here";
 "Edit selected text" = "Edit selected text";
 "ElevenLabs" = "ElevenLabs";
+"Every dictation kept on your gateway is deleted, from all your devices. This cannot be undone." = "Every dictation kept on your gateway is deleted, from all your devices. This cannot be undone.";
 "Exactly what was heard, as fast as possible." = "Exactly what was heard, as fast as possible.";
 "Export…" = "Export…";
 "Files" = "Files";
@@ -90,6 +98,7 @@
 "Import CSV…" = "Import CSV…";
 "Insert" = "Insert";
 "It is sent to your gateway a minute at a time and written with your current language and cleanup. Nothing is saved to history." = "It is sent to your gateway a minute at a time and written with your current language and cleanup. Nothing is saved to history.";
+"Its transcript and summary are deleted from your gateway. This cannot be undone." = "Its transcript and summary are deleted from your gateway. This cannot be undone.";
 "Keep a text history of dictations" = "Keep a text history of dictations";
 "Keep it for" = "Keep it for";
 "Keeps the text on your gateway. Delete it any time in History." = "Keeps the text on your gateway. Delete it any time in History.";
@@ -187,6 +196,7 @@
 "Settings" = "Settings";
 "Settings…" = "Settings…";
 "Shortcut keys, languages, cleanup and the other choices in Settings. The token and API keys are never included." = "Shortcut keys, languages, cleanup and the other choices in Settings. The token and API keys are never included.";
+"Show older dictations" = "Show older dictations";
 "Side button 1" = "Side button 1";
 "Side button 2" = "Side button 2";
 "Small · faster" = "Small · faster";
@@ -215,6 +225,7 @@
 "Testing…" = "Testing…";
 "Text only, on your gateway, for every device. Audio is never kept anywhere." = "Text only, on your gateway, for every device. Audio is never kept anywhere.";
 "The app you were typing in" = "The app you were typing in";
+"The note is deleted from your gateway and all your devices. This cannot be undone." = "The note is deleted from your gateway and all your devices. This cannot be undone.";
 "The server set below" = "The server set below";
 "The summary treats your notes as facts." = "The summary treats your notes as facts.";
 "This Mac" = "This Mac";

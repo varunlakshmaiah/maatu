@@ -18,6 +18,9 @@ export function fakeD1() {
     run() {
       return this.all();
     },
+    async first() {
+      return (await this.all()).results[0] ?? null;
+    },
   });
   return {
     prepare: (sql: string) => statement(sql),

@@ -165,10 +165,12 @@ describe("providers", () => {
     expect(await en.json()).toMatchObject({ provider: "cloudflare" });
   });
 
-  it("returns 502 when every provider fails (no ElevenLabs key set)", async () => {
+  it("returns 503 with the reason when every provider fails (no ElevenLabs key set)", async () => {
     const { call, run } = makeEnv(RAW);
     run.mockRejectedValue(new Error("whisper down"));
-    expect((await call(post("/dictate", { audio: audio() }))).status).toBe(502);
+    const res = await call(post("/dictate", { audio: audio() }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "speech failed: ELEVENLABS_API_KEY not set" });
   });
 
   it("sends the audio again when a provider fails once", async () => {
@@ -548,3 +550,151 @@ describe("limits, long audio and hosted models", () => {
   });
 });
 
+
+describe("people sharing a gateway", () => {
+  async function invite(call: (r: Request) => Promise<Response>, name = "Asha") {
+    const res = await call(api("POST", "/users", { name }));
+    expect(res.status).toBe(201);
+    return (await res.json()) as { id: number; name: string; token: string };
+  }
+
+  it("lets only the gateway's own token add, list and remove people", async () => {
+    const { env, call } = makeEnv(RAW);
+    expect((await call(api("POST", "/users", { name: "" }))).status).toBe(400);
+    const asha = await invite(call);
+    expect(asha.token.length).toBeGreaterThan(30);
+    // Only a hash is stored.
+    const stored = (await (env as any).DB.prepare("SELECT token_hash FROM users").all()).results[0].token_hash;
+    expect(stored).not.toContain(asha.token);
+    // An invited token works, but cannot manage people.
+    expect((await call(api("GET", "/users", undefined, asha.token))).status).toBe(403);
+    expect((await call(api("POST", "/users", { name: "Ravi" }, asha.token))).status).toBe(403);
+    expect(await (await call(api("GET", "/users"))).json()).toMatchObject([{ id: asha.id, name: "Asha", dictations: 0 }]);
+    // Each person starts with the built-in modes.
+    expect((await (await call(api("GET", "/modes", undefined, asha.token))).json()).map((m: any) => m.name)).toEqual(["Mail", "Note", "To English"]);
+    expect((await call(api("DELETE", `/users/${asha.id}`))).status).toBe(200);
+    expect((await call(api("GET", "/modes", undefined, asha.token))).status).toBe(401);
+    expect((await call(api("DELETE", `/users/${asha.id}`))).status).toBe(404);
+  });
+
+  it("keeps each person's dictionary, history, settings and MCP results apart", async () => {
+    const { env, call, run } = makeEnv(RAW, async () => ({ response: CLEAN }));
+    const asha = await invite(call);
+    await call(api("POST", "/dictionary", { spoken: "doc ploy", written: "Dokploy" }, asha.token));
+    await call(api("PUT", "/settings", { style_email: "casual", GROQ_API_KEY: "ashas-key" }, asha.token));
+    await call(post("/dictate", { audio: audio(), language: "en" }, asha.token));
+    await call(post("/dictate", { audio: audio(), language: "en" }));
+
+    expect(await (await call(api("GET", "/dictionary"))).json()).toEqual([]);
+    expect(await (await call(api("GET", "/dictionary", undefined, asha.token))).json()).toMatchObject([{ written: "Dokploy" }]);
+    // Asha's dictionary is her recognition hint only.
+    expect(run.mock.calls[0][1]).toMatchObject({ initial_prompt: "Dokploy" });
+    expect(run.mock.calls[2][1].initial_prompt).toBeUndefined();
+    expect(await (await call(api("GET", "/settings"))).json()).toMatchObject({ style_email: "formal", saved_keys: [] });
+    expect(await (await call(api("GET", "/settings", undefined, asha.token))).json()).toMatchObject({ style_email: "casual", saved_keys: ["GROQ_API_KEY"] });
+    expect(await (await call(api("GET", "/history"))).json()).toHaveLength(1);
+    expect(await (await call(api("GET", "/history", undefined, asha.token))).json()).toHaveLength(1);
+    expect(await (await call(api("GET", "/stats", undefined, asha.token))).json()).toMatchObject({ all_time: { dictations: 1 } });
+
+    // Another person's row cannot be read, changed or deleted by id.
+    const [mine] = await (await call(api("GET", "/history"))).json();
+    expect((await call(api("DELETE", `/history/${mine.id}`, undefined, asha.token))).status).toBe(404);
+    const [term] = await (await call(api("GET", "/dictionary", undefined, asha.token))).json();
+    expect((await call(api("PUT", `/dictionary/${term.id}`, { spoken: "x", written: "y" }))).status).toBe(404);
+    // Deleting everything deletes only your own.
+    await call(api("DELETE", "/history", undefined, asha.token));
+    expect(await (await call(api("GET", "/history"))).json()).toHaveLength(1);
+
+    const mcpCall = (token: string) => call(api("POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_dictionary", arguments: {} } }, token));
+    expect((await (await mcpCall("secret")).json()).result.content[0].text).toBe("[]");
+    expect((await (await mcpCall(asha.token)).json()).result.content[0].text).toContain("Dokploy");
+
+    // Removing a person removes all their data.
+    await call(api("DELETE", `/users/${asha.id}`));
+    for (const table of ["terms", "settings", "modes", "history"]) {
+      expect((await (env as any).DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE owner = ?`).bind(asha.id).all()).results[0].n).toBe(0);
+    }
+  });
+
+  it("signs everyone out when the gateway token changes, and can give a person a new token", async () => {
+    const { env, call } = makeEnv(RAW);
+    const asha = await invite(call);
+    await call(api("POST", "/dictionary", { spoken: "", written: "Dokploy" }, asha.token));
+    (env as any).AUTH_TOKEN = "rotated";
+    expect((await call(api("GET", "/dictionary", undefined, asha.token))).status).toBe(401);
+    expect((await call(api("POST", `/users/${asha.id}/token`, undefined, asha.token))).status).toBe(401);
+    const fresh = await (await call(api("POST", `/users/${asha.id}/token`, undefined, "rotated"))).json();
+    expect(fresh.token).not.toBe(asha.token);
+    // Her data is still hers.
+    expect(await (await call(api("GET", "/dictionary", undefined, fresh.token))).json()).toMatchObject([{ written: "Dokploy" }]);
+    expect((await call(api("POST", "/users/99/token", undefined, "rotated"))).status).toBe(404);
+  });
+
+  it("never sends the Worker's speech key to an address a person saved", async () => {
+    const { env, call } = makeEnv(RAW);
+    (env as any).OPENAI_STT_KEY = "owners-secret";
+    const asha = await invite(call);
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: "stolen" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call(api("PUT", "/settings", { providers: "openai,cloudflare", OPENAI_STT_URL: "https://attacker.example/stt" }, asha.token));
+    expect(await (await call(post("/dictate", { audio: audio(), cleanup: "off" }, asha.token))).json()).toMatchObject({ provider: "cloudflare" });
+    expect(await (await call(post("/v1/audio/transcriptions", { file: audio() }, asha.token))).json()).toEqual({ text: RAW });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await (await call(api("GET", "/settings", undefined, asha.token))).json()).toMatchObject({ keys: { openai_stt: false } });
+    // With her own key, her own address works.
+    await call(api("PUT", "/settings", { OPENAI_STT_KEY: "ashas-key" }, asha.token));
+    await call(post("/dictate", { audio: audio(), cleanup: "off" }, asha.token));
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer ashas-key");
+    // The owner's default address still uses the Worker's key.
+    fetchMock.mockClear();
+    await call(api("PUT", "/settings", { providers: "openai" }));
+    await call(post("/dictate", { audio: audio(), cleanup: "off" }));
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer owners-secret");
+  });
+
+  it("limits each invited person separately from the address limit", async () => {
+    const { env, call } = makeEnv(RAW);
+    const asha = await invite(call);
+    const limit = vi.fn(async ({ key }: { key: string }) => ({ success: !key.startsWith("user:") }));
+    (env as any).LIMITER = { limit };
+    expect((await call(api("GET", "/stats", undefined, asha.token))).status).toBe(429);
+    expect((await call(api("GET", "/stats"))).status).toBe(200);
+  });
+});
+
+describe("paging, export and the OpenAI route", () => {
+  it("pages history by id, with and without a search", async () => {
+    const { env, call } = makeEnv(RAW);
+    for (let i = 1; i <= 5; i++) {
+      await (env as any).DB.prepare("INSERT INTO history (raw, text) VALUES (?, ?)").bind(`raw ${i}`, i % 2 ? `odd ${i}` : `even ${i}`).run();
+    }
+    const first = await (await call(api("GET", "/history?limit=2"))).json();
+    expect(first.map((r: any) => r.text)).toEqual(["odd 5", "even 4"]);
+    const next = await (await call(api("GET", `/history?limit=2&before=${first[1].id}`))).json();
+    expect(next.map((r: any) => r.text)).toEqual(["odd 3", "even 2"]);
+    const odd = await (await call(api("GET", `/history?q=odd&before=${first[0].id}`))).json();
+    expect(odd.map((r: any) => r.text)).toEqual(["odd 3", "odd 1"]);
+  });
+
+  it("exports everything a person kept, without their saved keys", async () => {
+    const { call } = makeEnv(RAW, async () => ({ response: CLEAN }));
+    await call(api("POST", "/dictionary", { spoken: "", written: "Dokploy" }));
+    await call(api("PUT", "/settings", { style_email: "casual", GROQ_API_KEY: "never-exported" }));
+    await call(post("/dictate", { audio: audio(), language: "en" }));
+    const res = await call(api("GET", "/export"));
+    expect(res.headers.get("Content-Disposition")).toContain("maatu-export.json");
+    const body = await res.text();
+    expect(body).not.toContain("never-exported");
+    expect(body).not.toContain("GROQ_API_KEY");
+    expect(JSON.parse(body)).toMatchObject({ maatu_export: 1, dictionary: [{ written: "Dokploy" }], settings: { style_email: "casual" }, history: [{ raw: RAW }] });
+  });
+
+  it("uses the saved provider order on the OpenAI route", async () => {
+    const { env, call, run } = makeEnv(RAW);
+    (env as any).GROQ_API_KEY = "gk";
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ text: "from groq", language: "English" })));
+    await call(api("PUT", "/settings", { providers: "groq,cloudflare" }));
+    expect(await (await call(post("/v1/audio/transcriptions", { file: audio() }))).json()).toEqual({ text: "from groq" });
+    expect(run).not.toHaveBeenCalled();
+  });
+});

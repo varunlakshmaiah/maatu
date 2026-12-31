@@ -1,11 +1,11 @@
 import { splitWav } from "./audio";
-import { authorized } from "./auth";
+import { authorize } from "./auth";
 import { cleanup, edit, type CleanupLevel } from "./cleanup";
-import { transcribe } from "./router";
+import { transcribe, type SttOptions } from "./router";
 import { mcp } from "./mcp";
 import { applyLayout, applyTerms, dataRoute, findSnippet, loadContext, pickMode, resolveStyle, saveHistory, withKeys } from "./store";
 
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 // shortcut: 25 MB matches the OpenAI transcription limit; the real Workers AI ceiling is unmeasured, chunk long audio if it turns out lower.
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_SELECTED_CHARS = 20_000;
@@ -32,7 +32,20 @@ async function readAudio(request: Request, field: string): Promise<{ form: FormD
   return { form, audio: await file.arrayBuffer() };
 }
 
-async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+// A long recording is transcribed in pieces, a few at a time, and joined.
+async function transcribeAll(env: Env, audio: ArrayBuffer, opts: SttOptions, order: string) {
+  const pieces = splitWav(audio);
+  const parts: Awaited<ReturnType<typeof transcribe>>[] = [];
+  for (let i = 0; i < pieces.length; i += PARALLEL_PIECES) {
+    parts.push(...(await Promise.all(pieces.slice(i, i + PARALLEL_PIECES).map((piece) => transcribe(env, piece, opts, order)))));
+  }
+  return { ...parts[0], text: parts.map((part) => part.text).filter(Boolean).join(" ") };
+}
+
+// Provider errors name the provider and the HTTP status, never a key, so they are safe and useful to show.
+const speechFailed = (err: unknown) => error(503, `speech failed: ${err instanceof Error ? err.message : err}`);
+
+async function dictate(request: Request, env: Env, ctx: ExecutionContext, owner: number): Promise<Response> {
   const start = Date.now();
   const input = await readAudio(request, "audio");
   if (input instanceof Response) return input;
@@ -56,20 +69,18 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   const site = field("site");
 
   // D1 first: the dictionary is the speech model's recognition hint, and the mode can set the language.
-  const context = await loadContext(env, app, site);
+  const context = await loadContext(env, owner, app, site);
   // Keys saved from the app, laid over the Worker's secrets.
   env = withKeys(env, context.settings);
   const mode = pickMode(context.modes, field("mode_id"), app, site);
   const language = mode && isLanguage(mode.language) ? mode.language : requested;
   const order = context.settings.providers;
-  // A long recording is transcribed in pieces and joined.
-  const pieces = splitWav(input.audio);
-  const parts: Awaited<ReturnType<typeof transcribe>>[] = [];
-  for (let i = 0; i < pieces.length; i += PARALLEL_PIECES) {
-    const batch = pieces.slice(i, i + PARALLEL_PIECES);
-    parts.push(...(await Promise.all(batch.map((piece) => transcribe(env, piece, { language, terms: context.terms.map((t) => t.written) }, order)))));
+  let stt: Awaited<ReturnType<typeof transcribeAll>>;
+  try {
+    stt = await transcribeAll(env, input.audio, { language, terms: context.terms.map((t) => t.written) }, order);
+  } catch (err) {
+    return speechFailed(err);
   }
-  const stt = { ...parts[0], text: parts.map((part) => part.text).filter(Boolean).join(" ") };
   const raw = applyLayout(applyTerms(stt.text, context.terms));
   const sttDone = Date.now();
 
@@ -105,21 +116,24 @@ async function dictate(request: Request, env: Env, ctx: ExecutionContext): Promi
   // Silence transcribes to nothing; there is nothing worth keeping.
   if (raw && field("history") !== "off") {
     const row = { raw, text, language: stt.language, provider: stt.provider, app: site ?? app, device: field("device"), duration_ms: timings_ms.total, audio_ms: Number(field("audio_ms")) || null, mode: mode?.name ?? null };
-    ctx.waitUntil(saveHistory(env, row, Number(context.settings.retention_days) || 0).catch((err) => console.error(`history failed: ${err instanceof Error ? err.message : err}`)));
+    ctx.waitUntil(saveHistory(env, owner, row, Number(context.settings.retention_days) || 0).catch((err) => console.error(`history failed: ${err instanceof Error ? err.message : err}`)));
   }
   return Response.json({ raw, text, language: stt.language, provider: stt.provider, mode: mode?.name ?? null, style: style ?? null, timings_ms });
 }
 
 // OpenAI-compatible: raw transcript only, for agents and third-party tools.
-async function openaiTranscribe(request: Request, env: Env): Promise<Response> {
+async function openaiTranscribe(request: Request, env: Env, owner: number): Promise<Response> {
   const input = await readAudio(request, "file");
   if (input instanceof Response) return input;
-  const { settings } = await loadContext(env, null, null);
-  const stt = await transcribe(withKeys(env, settings), input.audio, {
-    language: (input.form.get("language") as string | null) || undefined,
-    prompt: (input.form.get("prompt") as string | null) || undefined,
-  });
-  return Response.json({ text: stt.text });
+  const { settings } = await loadContext(env, owner, null, null);
+  const field = (name: string) => (input.form.get(name) as string | null) || undefined;
+  try {
+    // The person's own provider order and keys, and long files cut into pieces, as in /dictate.
+    const stt = await transcribeAll(withKeys(env, settings), input.audio, { language: field("language"), prompt: field("prompt") }, settings.providers);
+    return Response.json({ text: stt.text });
+  } catch (err) {
+    return speechFailed(err);
+  }
 }
 
 export default {
@@ -131,13 +145,19 @@ export default {
       const { success } = await env.LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
       if (!success) return error(429, "too many requests, slow down");
     }
-    if (!authorized(request, env)) return error(401, "unauthorized");
+    const owner = await authorize(request, env);
+    if (owner === null) return error(401, "unauthorized");
+    // And per person, so one shared token used from many addresses cannot use up the gateway for everyone.
+    if (env.LIMITER && owner !== 0) {
+      const { success } = await env.LIMITER.limit({ key: `user:${owner}` });
+      if (!success) return error(429, "too many requests, slow down");
+    }
     try {
-      if (request.method === "POST" && pathname === "/dictate") return await dictate(request, env, ctx);
-      if (request.method === "POST" && pathname === "/v1/audio/transcriptions") return await openaiTranscribe(request, env);
-      if (request.method === "POST" && pathname === "/mcp") return await mcp(request, env, VERSION);
+      if (request.method === "POST" && pathname === "/dictate") return await dictate(request, env, ctx, owner);
+      if (request.method === "POST" && pathname === "/v1/audio/transcriptions") return await openaiTranscribe(request, env, owner);
+      if (request.method === "POST" && pathname === "/mcp") return await mcp(request, env, owner, VERSION);
       const [, resource, id, action, extra] = pathname.split("/");
-      const data = extra === undefined ? dataRoute(request, env, resource, id && decodeURIComponent(id), action) : null;
+      const data = extra === undefined ? dataRoute(request, env, owner, resource, id && decodeURIComponent(id), action) : null;
       if (data) return await data;
     } catch (err) {
       console.error(`${pathname} failed: ${err instanceof Error ? err.message : err}`);

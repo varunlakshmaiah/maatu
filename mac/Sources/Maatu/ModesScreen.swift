@@ -114,7 +114,9 @@ struct ModesScreen: View {
                     if state.saved { Label("Saved", systemImage: "checkmark").foregroundStyle(Ink.tint) }
                     Spacer()
                     if let id = state.selected {
-                        Button("Delete mode", role: .destructive) { run { try await $0.json("DELETE", "modes/\(id)"); state.edit(nil); state.creating = false } }
+                        Button("Delete mode", role: .destructive) {
+                            guard confirmDelete("Delete the mode “\(state.name)”?", "Apps and sites that switched it on go back to the standard cleanup.") else { return }
+                            run { try await $0.json("DELETE", "modes/\(id)"); state.edit(nil); state.creating = false } }
                     }
                 }
                 ErrorLine(text: state.error)
