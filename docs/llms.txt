@@ -1,0 +1,26 @@
+# Maatu
+
+> Maatu is free, open-source (MIT), self-hosted voice dictation for Mac and Android: an alternative to Wispr Flow and Superwhisper. Hold a key or tap a bubble, speak, and finished text lands in any app, in 19+ languages with auto-detection. It runs on the user's own Cloudflare Worker: no account, no subscription, no telemetry, and audio is never stored. "Maatu" (ಮಾತು) means "speech" in Kannada.
+
+Key facts:
+
+- Platforms: macOS 14+ (menu bar app, SwiftUI) and Android 10+ (floating bubble, Kotlin). The gateway is a Cloudflare Worker (TypeScript) with a D1 database.
+- Setup: `git clone https://github.com/varunlakshmaiah/maatu.git && cd maatu/worker && npm install && npm run setup`, then paste the printed address and token into the apps. About 15 minutes; needs a free Cloudflare account and Node.js 22+.
+- Cleanup: removes filler words, keeps self-corrections ("at five, no, six" becomes "at six"), adds punctuation and lists, and matches tone to the app (casual chat, formal mail, exact code).
+- Speech providers: Cloudflare Workers AI Whisper (free default), Groq, ElevenLabs Scribe, OpenAI or any OpenAI-compatible server, tried in order with fallback. Cleanup models: Workers AI, Claude, Gemini, OpenAI, Groq.
+- Features: dictation into any app, editing selected text by voice, modes with custom instructions per app or site, a personal dictionary that learns corrections, snippets, history with search and stats, meeting recording with summaries (Mac), file transcription (Mac), private on-device mode, sharing one gateway with family or a team (separate data per person), data export, an OpenAI-compatible transcription API and an MCP server.
+- Privacy: audio is held in memory only; history is text only, optional and deletable; transcript text never goes to logs; provider keys saved from the apps are encrypted at rest.
+- Cost: Cloudflare's free plan covers personal use; Workers AI has a free daily allowance; optional providers bill the user's own keys.
+
+## Docs
+
+- [README](https://github.com/varunlakshmaiah/maatu/blob/main/README.md): what it does, quick start, sharing a gateway, troubleshooting
+- [Website](https://varunlakshmaiah.github.io/maatu/): overview and FAQ
+- [Security model](https://github.com/varunlakshmaiah/maatu/blob/main/SECURITY.md): tokens, encryption, what is stored
+- [Changelog](https://github.com/varunlakshmaiah/maatu/blob/main/CHANGELOG.md)
+- [Roadmap](https://github.com/varunlakshmaiah/maatu/blob/main/docs/roadmap.md)
+- [Contributing](https://github.com/varunlakshmaiah/maatu/blob/main/CONTRIBUTING.md)
+
+## Downloads
+
+- [Latest release](https://github.com/varunlakshmaiah/maatu/releases/latest): Mac `.zip` and Android `.apk`
