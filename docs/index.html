@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maatu: open-source, self-hosted voice dictation for Mac and Android</title>
+<meta name="description" content="Maatu is a free, open-source alternative to Wispr Flow and Superwhisper. Hold a key, speak, and finished text lands in any app on your Mac or Android phone, in 19+ languages. It runs on your own Cloudflare Worker: no account, no subscription, audio never stored.">
+<link rel="canonical" href="https://varunlakshmaiah.github.io/maatu/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#DCE7F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1A2B" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Maatu: voice dictation for Mac and Android that you host yourself">
+<meta property="og:description" content="Open-source alternative to Wispr Flow and Superwhisper. Speak, and finished text lands in any app, in your language. Runs on your own free Cloudflare Worker.">
+<meta property="og:url" content="https://varunlakshmaiah.github.io/maatu/">
+<meta property="og:image" content="https://varunlakshmaiah.github.io/maatu/images/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" title="Maatu for language models" href="llms.txt">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%231F4E9C'/><rect x='12' y='7' width='8' height='13' rx='4' fill='white'/><path d='M9 16a7 7 0 0 0 14 0M16 23v3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Maatu",
+      "description": "Open-source, self-hosted voice dictation for Mac and Android. Hold a key or tap a bubble, speak, and cleaned-up text lands in any app, in 19+ languages. Runs on the user's own Cloudflare Worker.",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "macOS 14+, Android 10+",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://varunlakshmaiah.github.io/maatu/",
+      "downloadUrl": "https://github.com/varunlakshmaiah/maatu/releases/latest",
+      "codeRepository": "https://github.com/varunlakshmaiah/maatu",
+      "image": "https://varunlakshmaiah.github.io/maatu/images/social-preview.png",
+      "author": { "@type": "Person", "name": "Varun Lakshmaiah", "url": "https://github.com/varunlakshmaiah" },
+      "featureList": ["Dictate into any app", "Edit selected text by voice", "Automatic language detection", "Custom modes per app", "Personal dictionary and snippets", "Meeting transcription and summaries", "Private on-device mode", "Self-hosted on Cloudflare Workers"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Is there a free, open-source alternative to Wispr Flow or Superwhisper?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Maatu is MIT-licensed voice dictation for Mac and Android. It turns speech into finished text in any app, like Wispr Flow and Superwhisper, but runs on your own free Cloudflare Worker with no account or subscription." } },
+        { "@type": "Question", "name": "Can I self-host voice dictation?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Maatu's gateway is a Cloudflare Worker you deploy to your own Cloudflare account with one command (npm run setup). Your dictionary, modes and history live in your own D1 database." } },
+        { "@type": "Question", "name": "Does Maatu store my audio?", "acceptedAnswer": { "@type": "Answer", "text": "No. Audio is held in memory only and never stored anywhere. History is text only, optional, and deletable." } },
+        { "@type": "Question", "name": "Does it work offline?", "acceptedAnswer": { "@type": "Answer", "text": "Private mode turns speech into text on the device itself. On the Mac it uses Whisper and works in any language Whisper knows; on Android it uses the phone's offline speech recognition (English and Hindi)." } },
+        { "@type": "Question", "name": "Which languages does Maatu support?", "acceptedAnswer": { "@type": "Answer", "text": "Auto-detect is the default. The pickers offer nineteen languages, including English, Spanish, French, German, Portuguese, Hindi, Japanese and Chinese, and any other language code your speech provider supports works." } },
+        { "@type": "Question", "name": "How much does it cost to run?", "acceptedAnswer": { "@type": "Answer", "text": "The gateway runs on Cloudflare's free plan, which covers personal use, and Workers AI includes a free daily allowance. Optional providers such as Groq, ElevenLabs, OpenAI, Claude and Gemini bill you directly for what you use with your own key." } },
+        { "@type": "Question", "name": "Can my family or team share one Maatu gateway?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The gateway owner can add people, each with their own token and their own private dictionary, history, modes and settings." } }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root {
+    --paper: #DCE7F2; --sheet: #EDF3F9; --rule: #B4C6DA; --ink: #14243D; --ink-2: #45597A;
+    --tint: #1F4E9C; --on-tint: #FFFFFF; --pill: #121F35; --pill-text: #E6EEF8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #0F1A2B; --sheet: #18263D; --rule: #2A3D5A; --ink: #E1EAF5; --ink-2: #9FB3CD; --tint: #8EB4F2; --on-tint: #0B2550; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  a { color: var(--tint); }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--tint); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+  header.top b { font-size: 20px; letter-spacing: -0.01em; }
+  header.top nav a { margin-left: 20px; text-decoration: none; color: var(--ink-2); }
+  header.top nav a:hover { color: var(--tint); }
+  .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; padding: 48px 0 64px; }
+  h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 20px; }
+  .lede { font-size: 20px; color: var(--ink-2); margin: 0 0 28px; max-width: 34em; }
+  .name { font-size: 15px; color: var(--ink-2); margin: 0 0 12px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 999px; text-decoration: none; font-weight: 600; border: 1px solid var(--rule); color: var(--ink); background: var(--sheet); }
+  .btn.primary { background: var(--tint); color: var(--on-tint); border-color: var(--tint); }
+  .btn:hover { filter: brightness(1.06); }
+  .hero > *, .grid > * { min-width: 0; }
+  .table-scroll { overflow-x: auto; border-radius: 14px; }
+  .hero img { width: 100%; height: auto; border-radius: 16px; box-shadow: 0 20px 50px rgba(20, 36, 61, 0.18); }
+  section { padding: 56px 0; border-top: 1px solid var(--rule); }
+  h2 { font-size: 30px; letter-spacing: -0.015em; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 20px 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--ink-2); }
+  table { width: 100%; border-collapse: collapse; background: var(--sheet); border-radius: 14px; overflow: hidden; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 10px; }
+  pre { max-width: 100%; background: var(--pill); color: var(--pill-text); padding: 16px 20px; border-radius: 12px; overflow-x: auto; font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  details { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 10px 0 0; color: var(--ink-2); }
+  .shots { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .shots img { height: auto; border-radius: 12px; max-width: 100%; }
+  footer { padding: 32px 0 48px; color: var(--ink-2); font-size: 15px; border-top: 1px solid var(--rule); }
+  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } .grid { grid-template-columns: 1fr; } header.top nav a:not(:last-child) { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <b>Maatu</b>
+    <nav aria-label="Main"><a href="#features">Features</a><a href="#start">Get started</a><a href="#faq">FAQ</a><a href="https://github.com/varunlakshmaiah/maatu">GitHub</a></nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <p class="name">Maatu (ಮಾತು) means <em>speech</em> in Kannada.</p>
+        <h1>Voice dictation for Mac and Android that you host yourself.</h1>
+        <p class="lede">Hold a key or tap a bubble, speak, and finished text lands in whatever app you are typing in, in your own language. A free, open-source alternative to Wispr Flow and Superwhisper.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/varunlakshmaiah/maatu/releases/latest">Download for Mac and Android</a>
+          <a class="btn" href="https://github.com/varunlakshmaiah/maatu#quick-start">Set up in 15 minutes</a>
+        </div>
+      </div>
+      <img src="images/mac-pill-states.png" width="664" height="564" alt="Dictating on the Mac: the pill shows Listening, then Writing, then Sent to Slack with a postmark">
+    </div>
+
+    <section id="features" aria-labelledby="features-h">
+      <h2 id="features-h">Why Maatu</h2>
+      <div class="grid">
+        <div class="card"><h3>Yours end to end</h3><p>Runs on your own free Cloudflare Worker. No accounts, no subscription, no telemetry. Audio is never stored anywhere.</p></div>
+        <div class="card"><h3>Finished text, not a transcript</h3><p>Fillers go, your corrections are kept ("at five, no, six" becomes "at six"), and the tone fits the app: casual in chat, formal in mail, exact in code.</p></div>
+        <div class="card"><h3>Every language</h3><p>Auto-detect by default, nineteen languages in the pickers, each named in its own script, and any code your speech provider supports.</p></div>
+        <div class="card"><h3>Choose your models</h3><p>Free Workers AI by default. Add Groq, ElevenLabs, OpenAI or any OpenAI-compatible server for speech, and Claude, Gemini, OpenAI or Groq for cleanup.</p></div>
+        <div class="card"><h3>Private mode</h3><p>Speech becomes text on the Mac or phone itself, with nothing sent anywhere.</p></div>
+        <div class="card"><h3>Share with family or a team</h3><p>One gateway, a token per person, and each person's dictionary, history and settings kept apart.</p></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="what-h">
+      <h2 id="what-h">What it does</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col"></th><th scope="col">Mac</th><th scope="col">Android</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Dictate into any app</th><td>Hold Right Option, or double-tap for hands-free</td><td>Tap the floating bubble</td></tr>
+          <tr><th scope="row">Edit selected text by voice</th><td>Hold Right Command</td><td>Select text, then tap the bubble</td></tr>
+          <tr><th scope="row">Modes per app or site</th><td>✓</td><td>✓</td></tr>
+          <tr><th scope="row">Dictionary and snippets</th><td>✓</td><td>✓ (shared)</td></tr>
+          <tr><th scope="row">History, search, stats</th><td>✓</td><td>✓</td></tr>
+          <tr><th scope="row">Meetings with summaries</th><td>✓</td><td></td></tr>
+          <tr><th scope="row">Transcribe audio and video files</th><td>✓</td><td></td></tr>
+          <tr><th scope="row">Private mode, on device</th><td>Whisper, any language it knows</td><td>English and Hindi</td></tr>
+        </tbody>
+      </table></div>
+      <div class="shots" style="margin-top:24px">
+        <img src="images/mac-history-light.png" width="560" height="368" loading="lazy" alt="Maatu's history on the Mac: dictations in English, Spanish and French, each stamped with the app it went to">
+        <img src="images/android-bubble.png" width="200" height="444" loading="lazy" alt="On Android, the Maatu bubble floats above a message being written">
+      </div>
+    </section>
+
+    <section id="start" aria-labelledby="start-h">
+      <h2 id="start-h">Get started</h2>
+      <p>About fifteen minutes. You need a free Cloudflare account and Node.js 22 or later.</p>
+      <pre><code>git clone https://github.com/varunlakshmaiah/maatu.git
+cd maatu/worker
+npm install
+npm run setup</code></pre>
+      <ol class="steps">
+        <li>Setup signs you in to Cloudflare, deploys your gateway and prints its address and token.</li>
+        <li>Download the Mac app (macOS 14+) or the Android app (Android 10+) from the <a href="https://github.com/varunlakshmaiah/maatu/releases/latest">latest release</a>.</li>
+        <li>Paste the address and token into the app, and speak.</li>
+      </ol>
+      <p>Step-by-step instructions, including for people new to the terminal, are in the <a href="https://github.com/varunlakshmaiah/maatu#quick-start">README</a>.</p>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-h">
+      <h2 id="faq-h">Questions</h2>
+      <details><summary>Is there a free, open-source alternative to Wispr Flow or Superwhisper?</summary><p>Yes. Maatu is MIT-licensed voice dictation for Mac and Android. It turns speech into finished text in any app, like Wispr Flow and Superwhisper, but runs on your own free Cloudflare Worker with no account or subscription.</p></details>
+      <details><summary>Can I self-host voice dictation?</summary><p>Yes. The gateway is a Cloudflare Worker you deploy to your own account with one command. Your dictionary, modes and history live in your own D1 database.</p></details>
+      <details><summary>Does Maatu store my audio?</summary><p>No. Audio is held in memory only and never stored anywhere. History is text only, optional and deletable, and transcript text never goes to logs.</p></details>
+      <details><summary>Does it work offline?</summary><p>Private mode turns speech into text on the device. On the Mac it uses Whisper, in any language Whisper knows; on Android it uses the phone's offline speech recognition (English and Hindi).</p></details>
+      <details><summary>Which languages does it support?</summary><p>Auto-detect is the default. The pickers offer nineteen languages, including English, Spanish, French, German, Portuguese, Hindi, Japanese and Chinese, and any other code your speech provider supports works.</p></details>
+      <details><summary>How much does it cost to run?</summary><p>The gateway runs on Cloudflare's free plan, which covers personal use, and Workers AI includes a free daily allowance. Groq, ElevenLabs, OpenAI, Claude and Gemini bill you directly if you add your own key.</p></details>
+      <details><summary>Can my family or team share one gateway?</summary><p>Yes. The gateway's owner adds people, each with their own token and private dictionary, history, modes and settings. The owner runs the gateway, so only invite people who trust them.</p></details>
+      <details><summary>Can my own tools and AI agents use it?</summary><p>Yes. The gateway also serves an OpenAI-compatible transcription route and an MCP endpoint for your history, meetings and dictionary.</p></details>
+    </section>
+  </main>
+
+  <footer>
+    MIT licensed · <a href="https://github.com/varunlakshmaiah/maatu">Source on GitHub</a> · <a href="https://github.com/varunlakshmaiah/maatu/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/varunlakshmaiah/maatu/blob/main/SECURITY.md">Security</a> · <a href="llms.txt">llms.txt</a>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://varunlakshmaiah.github.io/maatu/sitemap.xml
