@@ -4,8 +4,14 @@
 [![Latest release](https://img.shields.io/github/v/release/varunlakshmaiah/maatu)](https://github.com/varunlakshmaiah/maatu/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/varunlakshmaiah/maatu)](LICENSE)
 ![macOS 14+ and Android 10+](https://img.shields.io/badge/platforms-macOS%2014%2B%20%C2%B7%20Android%2010%2B-1F4E9C)
+[![Runs on Cloudflare Workers](https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
+[![Downloads](https://img.shields.io/github/downloads/varunlakshmaiah/maatu/total)](https://github.com/varunlakshmaiah/maatu/releases)
+[![Website](https://img.shields.io/badge/website-varunlakshmaiah.github.io%2Fmaatu-1F4E9C)](https://varunlakshmaiah.github.io/maatu/)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Voice dictation for Mac and Android that you host yourself.** Hold a key or tap a bubble, speak, and finished text lands in whatever app you are typing in, in your own language. An open-source alternative to Wispr Flow and Superwhisper.
+**Voice dictation for Mac and Android that you host yourself.** Hold a key or tap a bubble, speak, and finished text lands in whatever app you are typing in, in your own language. A free, open-source alternative to Wispr Flow and Superwhisper.
+
+*Maatu* (ಮಾತು) means "speech" in Kannada. Website: [varunlakshmaiah.github.io/maatu](https://varunlakshmaiah.github.io/maatu/)
 
 <p align="center">
   <picture>
@@ -139,6 +145,24 @@ The gateway runs on Cloudflare's free plan, which covers personal use. Workers A
 - `android/`: the bubble app (Kotlin, Material Components).
 - `scripts/maatu`: command line access to history, dictionary, snippets, modes, meetings and file transcription.
 - `docs/`: the [roadmap](docs/roadmap.md), a [testing guide](docs/testing.md), and the [build history](docs/history/): the original plan and the decision log, kept as written.
+
+## FAQ
+
+**Is there a free, open-source alternative to Wispr Flow or Superwhisper?** Yes: Maatu. It turns speech into finished text in any app on Mac and Android, like they do, but runs on your own free Cloudflare Worker with no account or subscription. It is MIT licensed.
+
+**Can I self-host voice dictation?** Yes. `npm run setup` deploys the gateway to your own Cloudflare account. Your dictionary, modes and history live in your own D1 database.
+
+**Does Maatu store my audio?** No. Audio is held in memory only. History is text only, optional and deletable, and transcript text never goes to logs.
+
+**Does it work offline?** Private mode turns speech into text on the device: Whisper on the Mac, in any language it knows, and the phone's offline speech recognition on Android (English and Hindi).
+
+**Which languages does it support?** Auto-detect by default, nineteen languages in the pickers, and any other code your speech provider supports.
+
+**How much does it cost?** Cloudflare's free plan covers personal use, and Workers AI includes a free daily allowance. See [Costs](#costs).
+
+**Can my family or team share one gateway?** Yes, each person with their own token and private data. See [Sharing your gateway](#sharing-your-gateway).
+
+**Can my own tools and AI agents use it?** Yes. The gateway serves an OpenAI-compatible transcription route and an MCP endpoint.
 
 ## Troubleshooting
 
