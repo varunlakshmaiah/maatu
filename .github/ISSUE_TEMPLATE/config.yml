@@ -3,3 +3,6 @@ contact_links:
   - name: Security problem
     url: https://github.com/varunlakshmaiah/maatu/security/advisories/new
     about: Report it privately, not as an issue. See SECURITY.md.
+  - name: Question or setup help
+    url: https://github.com/varunlakshmaiah/maatu/discussions/categories/q-a
+    about: Ask in Discussions, where answers help the next person too.
